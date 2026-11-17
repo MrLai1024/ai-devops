@@ -528,6 +528,20 @@
 
   const TASKS = [
     {
+      id: 'T-901', title: '流水线修复 · order-worker 健康检查超时', agent: 'Coding', type: '流水线修复', projectId: 'p-order', requirementId: 'RQ-111', status: '运行中', progress: 58, started: '10:00', duration: '2m 18s', tokens: '8.6k', steps: 7, updated: '10:02', owner: '陈晨',
+      summary: 'RUN-9912 验证阶段健康检查超时。已定位到 worker 启动时等待数据库迁移锁，准备补充重试与就绪探针配置。',
+      pipelineRunId: 'RUN-9912', stageName: '验证', failureSignature: 'order-worker:RUN-9912:验证:health-timeout', attempt: 1, linkedMrId: null,
+      tools: [{ name: '读取失败日志', status: '成功', meta: 'RUN-9912 · 验证' }, { name: '对比最近成功运行', status: '成功', meta: '发现启动顺序差异' }, { name: '沙箱复现', status: '运行中', meta: '模拟迁移锁等待' }],
+      logs: '[10:00:02] pipeline failure received\n[10:00:04] read RUN-9912 logs\n[10:01:12] compare last successful deployment\n[10:02:08] reproduce startup lock wait', diff: null
+    },
+    {
+      id: 'T-902', title: '流水线修复 · order-worker 错误率异常', agent: 'Coding', type: '流水线修复', projectId: 'p-order', requirementId: 'RQ-111', status: '待确认', progress: 100, started: '09:35', duration: '3m 42s', tokens: '11.2k', steps: 10, updated: '09:39', owner: '陈晨',
+      summary: 'RUN-9932 观察窗口错误率超过阈值，prod 已先自动回滚。已生成修复 MR !132，Agent 未修改 prod 或直接推送 main。',
+      pipelineRunId: 'RUN-9932', stageName: '观察窗口', failureSignature: 'order-worker:RUN-9932:观察窗口:error-rate', attempt: 1, linkedMrId: '!132',
+      tools: [{ name: '读取部署指标', status: '成功', meta: '错误率 6.8%' }, { name: '定位异常提交', status: '成功', meta: 'c9a4f02' }, { name: '创建修复 MR', status: '成功', meta: '!132 · 等待人工审批' }],
+      logs: '[09:35:02] prod rollback confirmed\n[09:36:10] inspect worker error logs\n[09:38:22] create fix branch\n[09:39:02] open MR !132', diff: null
+    },
+    {
       id: 'T-201', title: '需求分析 · 订单履约超时预警', agent: '需求分析', type: '需求分析', projectId: 'p-order', requirementId: 'RQ-101', status: '待确认', progress: 100, started: '10:02', duration: '3m 12s', tokens: '12.4k', steps: 8, updated: '10:05',
       summary: '已识别 3 个履约节点、2 个外部依赖，建议拆分为 4 个子任务。',
       tools: [
@@ -824,69 +838,106 @@
     }
   ];
 
-  const PIPELINES = [
-    {
-      id: 'RUN-8821', projectId: 'p-order', appId: 'order-api', branch: 'feat/order-timeout', commit: 'a1f3c9e', status: '成功', duration: '6m 12s', triggeredBy: '张明', time: '10:02',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '8s' }, { name: 'build', status: '成功', duration: '1m 42s' },
-        { name: 'test', status: '成功', duration: '2m 08s' }, { name: 'scan', status: '成功', duration: '36s' },
-        { name: 'image', status: '成功', duration: '1m 04s' }, { name: 'deploy test', status: '成功', duration: '28s' },
-        { name: 'smoke', status: '成功', duration: '14s' }
-      ],
-      logs: '[10:02:01] pipeline RUN-8821 started\n[10:02:09] checkout a1f3c9e\n[10:03:51] build completed\n[10:05:59] unit tests: 126 passed\n[10:06:35] trivy scan: no critical\n[10:07:39] image pushed harbor/order-api:sha-a1f3c9e\n[10:08:07] deploy test succeeded\n[10:08:21] smoke test passed'
-    },
-    {
-      id: 'RUN-8822', projectId: 'p-order', appId: 'order-web', branch: 'feat/mobile-dashboard', commit: 'b7d2e11', status: '运行中', duration: '3m 20s', triggeredBy: '张明', time: '10:16',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '7s' }, { name: 'build', status: '成功', duration: '1m 18s' },
-        { name: 'test', status: '成功', duration: '1m 44s' }, { name: 'scan', status: '运行中', duration: '—' },
-        { name: 'image', status: '等待', duration: '—' }, { name: 'deploy test', status: '等待', duration: '—' },
-        { name: 'smoke', status: '等待', duration: '—' }
-      ],
-      logs: '[10:16:01] pipeline RUN-8822 started\n[10:16:08] checkout b7d2e11\n[10:17:26] build completed\n[10:19:10] unit tests: 89 passed\n[10:19:14] trivy scan running...'
-    },
-    {
-      id: 'RUN-8823', projectId: 'p-order', appId: 'order-worker', branch: 'feat/state-machine', commit: 'c9a4f02', status: '失败', duration: '4m 08s', triggeredBy: '陈晨', time: '09:56',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '6s' }, { name: 'build', status: '成功', duration: '1m 12s' },
-        { name: 'test', status: '成功', duration: '1m 36s' }, { name: 'scan', status: '成功', duration: '31s' },
-        { name: 'image', status: '成功', duration: '52s' }, { name: 'deploy test', status: '成功', duration: '26s' },
-        { name: 'smoke', status: '失败', duration: '30s' }
-      ],
-      logs: '[09:56:01] pipeline RUN-8823 started\n[09:56:07] checkout c9a4f02\n[09:57:19] build completed\n[09:58:55] unit tests: 64 passed\n[09:59:26] scan passed\n[10:00:18] image pushed harbor/order-worker:sha-c9a4f02\n[10:00:44] deploy test succeeded\n[10:01:14] smoke failed: /healthz timeout after 30s'
-    },
-    {
-      id: 'RUN-8824', projectId: 'p-customer', appId: 'customer-portal', branch: 'fix/health-check', commit: 'd2e8a77', status: '成功', duration: '5m 44s', triggeredBy: '李娜', time: '09:18',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '6s' }, { name: 'build', status: '成功', duration: '1m 38s' },
-        { name: 'test', status: '成功', duration: '1m 52s' }, { name: 'scan', status: '成功', duration: '29s' },
-        { name: 'image', status: '成功', duration: '58s' }, { name: 'deploy test', status: '成功', duration: '24s' },
-        { name: 'smoke', status: '成功', duration: '17s' }
-      ],
-      logs: '[09:18:01] pipeline RUN-8824 started\n[09:18:07] checkout d2e8a77\n[09:19:45] build completed\n[09:21:37] tests passed\n[09:22:06] scan passed\n[09:23:04] image pushed\n[09:23:28] deploy test succeeded\n[09:23:45] smoke passed'
-    },
-    {
-      id: 'RUN-8825', projectId: 'p-support', appId: 'support-bot', branch: 'feat/kb-search', commit: 'e5f1b90', status: '成功', duration: '4m 51s', triggeredBy: '王磊', time: '09:30',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '5s' }, { name: 'build', status: '成功', duration: '1m 02s' },
-        { name: 'test', status: '成功', duration: '1m 18s' }, { name: 'scan', status: '成功', duration: '27s' },
-        { name: 'image', status: '成功', duration: '46s' }, { name: 'deploy test', status: '成功', duration: '22s' },
-        { name: 'smoke', status: '成功', duration: '11s' }
-      ],
-      logs: '[09:30:01] pipeline RUN-8825 started\n[09:30:06] checkout e5f1b90\n[09:31:08] build completed\n[09:32:26] tests passed\n[09:33:53] image pushed\n[09:34:15] deploy test succeeded\n[09:34:26] smoke passed'
-    },
-    {
-      id: 'RUN-8826', projectId: 'p-order', appId: 'order-admin', branch: 'chore/perf', commit: 'f8a2c11', status: '成功', duration: '3m 36s', triggeredBy: '张明', time: '10:20',
-      stages: [
-        { name: 'checkout', status: '成功', duration: '5s' }, { name: 'build', status: '成功', duration: '58s' },
-        { name: 'test', status: '成功', duration: '1m 06s' }, { name: 'scan', status: '成功', duration: '24s' },
-        { name: 'image', status: '成功', duration: '38s' }, { name: 'deploy test', status: '成功', duration: '16s' },
-        { name: 'smoke', status: '成功', duration: '9s' }
-      ],
-      logs: '[10:20:01] pipeline RUN-8826 started\n[10:21:04] build completed\n[10:22:10] tests passed\n[10:23:37] deploy test succeeded\n[10:23:46] smoke passed'
-    }
+  const APPLICATIONS = [
+    { id: 'app-order', projectId: 'p-order', name: '订单交付', description: '订单履约业务的服务集合', serviceIds: ['order-web', 'order-api', 'order-worker', 'order-admin'] },
+    { id: 'app-crm', projectId: 'p-customer', name: '客户门户', description: '客户分层与门户服务', serviceIds: ['customer-portal'] },
+    { id: 'app-support', projectId: 'p-support', name: '智能客服', description: '知识库与问答服务', serviceIds: ['support-bot'] }
   ];
 
+  const SERVICE_META = {
+    'order-web': { repository: 'platform/order-web', owner: '张明', stack: 'Vue 3 · TypeScript', changedSinceProd: true, testVerifiedDigest: null, candidateVersion: 'v2.4.0-rc3', autoRepair: true },
+    'order-api': { repository: 'platform/order-api', owner: '张明', stack: 'Go · PostgreSQL', changedSinceProd: true, testVerifiedDigest: 'sha256:3c1d7f9a2b08', candidateVersion: 'v2.4.0-rc3', autoRepair: true },
+    'order-worker': { repository: 'platform/order-worker', owner: '陈晨', stack: 'Go · Worker', changedSinceProd: true, testVerifiedDigest: null, candidateVersion: 'v2.4.0-rc2', autoRepair: true },
+    'order-admin': { repository: 'platform/order-admin', owner: '张明', stack: 'React · TypeScript', changedSinceProd: false, testVerifiedDigest: 'sha256:1f7a3d9c5b22', candidateVersion: null, autoRepair: true },
+    'customer-portal': { repository: 'platform/customer-portal', owner: '李娜', stack: 'Vue 3 · Node.js', changedSinceProd: true, testVerifiedDigest: 'sha256:0d8e2a5f7c31', candidateVersion: 'v2.3.2-rc1', autoRepair: true },
+    'support-bot': { repository: 'platform/support-bot', owner: '王磊', stack: 'Python · FastAPI', changedSinceProd: true, testVerifiedDigest: null, candidateVersion: 'v0.9.0', autoRepair: true }
+  };
+
+  const PROJECT_APPROVERS = {
+    'p-order': ['u-1'],
+    'p-customer': ['u-2'],
+    'p-support': ['u-3']
+  };
+
+  const PIPELINE_TYPE_LABEL = { mr: 'MR 流水线', test: 'Test 流水线', prod: 'Prod 流水线' };
+  const PIPELINE_STAGE_NAMES = {
+    mr: ['准备', '静态检查', '构建与测试', '预览镜像', '预览部署', '预览验证', '报告'],
+    test: ['准备', '构建', '扫描', '镜像构建', '等待部署', '部署 test', '验证', '登记'],
+    prod: ['预检', '等待审批', '部署 prod', '验证', '观察窗口', '完成']
+  };
+
+  function pipelineSeedStages(type, overrides = {}) {
+    return PIPELINE_STAGE_NAMES[type].map((name, index) => ({
+      name,
+      status: overrides[name] || '成功',
+      duration: overrides[name] && overrides[name] !== '成功' ? '—' : `${8 + index * 4}s`
+    }));
+  }
+
+  function makePipelineRun(run) {
+    const time = run.time || '10:30';
+    return {
+      projectId: 'p-order', branch: 'main', status: '成功', triggerType: '合并 main', triggeredBy: '张明',
+      time, duration: '3m 18s', artifactDigest: null, releaseId: null, previewUrl: null, approval: null,
+      failureSummary: null, failureSignature: null, agentTaskId: null, candidateVersion: null,
+      previousDigest: null, previousVersion: null, mrId: null, signed: true, sbom: true, provenance: true,
+      stages: pipelineSeedStages(run.type),
+      ...run,
+      events: run.events || [
+        { time, type: '运行', text: `${PIPELINE_TYPE_LABEL[run.type]}已创建 · ${run.triggerType || '合并 main'}` },
+        { time, type: '状态', text: `当前状态：${run.status}` }
+      ],
+      logs: run.logs || `[${time}] ${run.id} ${PIPELINE_TYPE_LABEL[run.type]}\n[${time}] ${run.branch} · ${run.commit}\n[${time}] 当前状态：${run.status}`
+    };
+  }
+
+  const PIPELINES = [
+    makePipelineRun({
+      id: 'RUN-9902', serviceId: 'order-web', type: 'mr', branch: 'feat/mobile-dashboard', commit: 'b7d2e11', status: '运行中', triggerType: 'MR 提交', mrId: '!127', time: '10:28', duration: '1m 42s', artifactDigest: 'sha256:b7d2e11c903f', candidateVersion: 'v2.4.0-rc3',
+      stages: pipelineSeedStages('mr', { '预览镜像': '运行中', '预览部署': '等待中', '预览验证': '等待中', '报告': '等待中' }),
+      events: [{ time: '10:28', type: '触发', text: 'MR !127 提交更新，自动触发检查。' }, { time: '10:29', type: '阶段', text: '构建与测试通过，正在构建单服务预览镜像。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9911', serviceId: 'order-web', type: 'test', commit: 'b7d2e11', status: '等待部署', artifactDigest: 'sha256:b7d2e11c903f', candidateVersion: 'v2.4.0-rc3', time: '10:16', duration: '2m 46s',
+      stages: pipelineSeedStages('test', { '等待部署': '等待中', '部署 test': '等待中', '验证': '等待中', '登记': '等待中' }),
+      events: [{ time: '10:16', type: '触发', text: 'MR 合并到 main，自动构建候选版本。' }, { time: '10:19', type: '制品', text: '镜像已签名并生成 SBOM，等待 Maintainer 或 Owner 手动部署。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9910', serviceId: 'order-api', type: 'test', commit: 'a1f3c9e', artifactDigest: 'sha256:3c1d7f9a2b08', candidateVersion: 'v2.4.0-rc3', time: '10:02', duration: '4m 12s', testVerification: { status: '有效', verifiedAt: '2026-10-24 10:08', expiresAt: '2026-10-31 10:08', smoke: '通过', e2e: '通过' },
+      events: [{ time: '10:02', type: '触发', text: 'MR !128 合并后自动构建。' }, { time: '10:05', type: '部署', text: '张明手动部署 test，滚动更新完成。' }, { time: '10:06', type: '验证', text: '冒烟与 E2E 全部通过，候选 digest 已登记。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9901', serviceId: 'order-api', type: 'mr', branch: 'feat/order-timeout', commit: 'a1f3c9e', triggerType: 'MR 提交', mrId: '!128', time: '09:48', duration: '3m 26s', artifactDigest: 'sha256:d4a91c2e91af', previewUrl: 'https://mr-128.order-api.preview.apps.ai-devops.local',
+      events: [{ time: '09:48', type: '触发', text: 'MR !128 创建，开始静态检查与契约测试。' }, { time: '09:50', type: '预览', text: '单服务预览部署成功，依赖服务指向 test 当前版本。' }, { time: '09:51', type: '完成', text: '预览验证通过，结果已回写 MR，等待人工审批合并。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9931', serviceId: 'order-api', type: 'prod', commit: 'a1f3c9e', status: '等待审批', triggerType: '人工发起', releaseId: 'REL-101', artifactDigest: 'sha256:3c1d7f9a2b08', candidateVersion: 'v2.4.0-rc3', previousDigest: 'sha256:8f3a9c2e7b41', previousVersion: 'v2.4.0', time: '10:20', duration: '—',
+      stages: pipelineSeedStages('prod', { '等待审批': '等待中', '部署 prod': '等待中', '验证': '等待中', '观察窗口': '等待中', '完成': '等待中' }),
+      approval: { status: '待审批', requiredRole: '生产审批人', initiator: '张明', approver: null, requestedAt: '2026-10-24 10:20', expiresAt: '2026-10-24 12:20' },
+      events: [{ time: '10:20', type: '发起', text: '张明关联 REL-101 发起 prod 晋升。' }, { time: '10:20', type: '预检', text: '发布窗口、test 验证、签名、SBOM 与 digest 校验通过。' }, { time: '10:20', type: '审批', text: '等待生产审批人审批；发起人具备角色时可自审。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9912', serviceId: 'order-worker', type: 'test', branch: 'main', commit: 'c9a4f02', status: '失败', artifactDigest: 'sha256:b4e2d7c0a918', candidateVersion: 'v2.4.0-rc2', time: '09:56', duration: '4m 08s', agentTaskId: 'T-901', failureSummary: '部署后 /healthz 在 30 秒内未就绪，已回滚 test 上一版本。', failureSignature: 'order-worker:RUN-9912:验证:health-timeout',
+      stages: pipelineSeedStages('test', { '验证': '失败', '登记': '已跳过' }),
+      events: [{ time: '09:56', type: '触发', text: '合并 main 后自动构建并部署 test。' }, { time: '10:00', type: '失败', text: '健康检查超时，test 自动回滚。' }, { time: '10:00', type: 'Agent', text: '已自动创建 T-901 流水线修复任务。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9932', serviceId: 'order-worker', type: 'prod', commit: 'c9a4f02', status: '已回滚', triggerType: '人工发起', releaseId: 'REL-101', artifactDigest: 'sha256:b4e2d7c0a918', candidateVersion: 'v2.4.0-rc2', previousDigest: 'sha256:5b8f0a2c7d19', previousVersion: 'v2.3.9', time: '09:32', duration: '5m 12s', agentTaskId: 'T-902', failureSummary: '滚动更新后错误率超过阈值，已自动回滚到 sha256:5b8f0a2c7d19。', failureSignature: 'order-worker:RUN-9932:观察窗口:error-rate',
+      stages: pipelineSeedStages('prod', { '观察窗口': '失败', '完成': '已跳过' }),
+      approval: { status: '已批准', requiredRole: '生产审批人', initiator: '陈晨', approver: '张明', requestedAt: '2026-10-24 09:30', expiresAt: '2026-10-24 11:30' },
+      events: [{ time: '09:32', type: '审批', text: '张明以生产审批人角色批准本次 digest。' }, { time: '09:35', type: '回滚', text: '观察窗口错误率超过阈值，自动回滚上一 prod digest。' }, { time: '09:35', type: 'Agent', text: '已自动创建 T-902，Agent 只生成修复 MR，不操作 prod。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9913', serviceId: 'order-admin', type: 'test', commit: 'f8a2c11', artifactDigest: 'sha256:1f7a3d9c5b22', time: '09:12', duration: '3m 36s', testVerification: { status: '有效', verifiedAt: '2026-10-23 18:40', expiresAt: '2026-10-30 18:40', smoke: '通过', e2e: '通过' },
+      events: [{ time: '09:12', type: '验证', text: '历史候选已验证；自上次 prod 后无代码变更，本次无需发布。' }]
+    }),
+    makePipelineRun({
+      id: 'RUN-9921', projectId: 'p-customer', serviceId: 'customer-portal', type: 'test', commit: 'd2e8a77', artifactDigest: 'sha256:0d8e2a5f7c31', candidateVersion: 'v2.3.2-rc1', triggeredBy: '李娜', time: '09:18', duration: '5m 44s', testVerification: { status: '有效', verifiedAt: '2026-10-23 17:10', expiresAt: '2026-10-30 17:10', smoke: '通过', e2e: '通过' }
+    }),
+    makePipelineRun({
+      id: 'RUN-9922', projectId: 'p-support', serviceId: 'support-bot', type: 'mr', branch: 'feat/kb-search', commit: 'e5f1b90', triggerType: 'MR 提交', triggeredBy: '王磊', time: '09:30', duration: '3m 51s', artifactDigest: 'sha256:9d02a1f3c9e6', previewUrl: 'https://mr-115.support-bot.preview.apps.ai-devops.local', mrId: '!115'
+    })
+  ];
   const CAPABILITIES = [
     {
       id: 'CAP-001', name: '项目查询', tool: 'project.query', method: 'GET', path: '/v1/projects/{id}', owner: 'ReqMgmt', risk: '低', rest: true, mcp: true, calls: '12.4k', p95: '42ms', version: 'v1.3',
@@ -1407,7 +1458,11 @@ func Next(state State, picked bool) State {
     defectReqFilter: 'all',
     defectUpdatedFilter: '',
     defectSeq: 207,
-    pipelineFilter: 'all',
+    pipelineTab: 'services',
+    servicePipelineTab: 'mr',
+    pipelineTypeFilter: 'all',
+    pipelineRunFilter: 'all',
+    pipelineTimers: {},
     repoTab: 'code',
     repoFile: 'README.md',
     repoBranch: 'main',
@@ -1451,7 +1506,7 @@ func Next(state State, picked bool) State {
     historySeq: 308,
     reqSeq: 120,
     taskSeq: 210,
-    pipelineSeq: 8830,
+    pipelineSeq: 9950,
     userSeq: 11,
     projectSeq: 4,
     iterationSeq: 26
@@ -1483,6 +1538,13 @@ func Next(state State, picked bool) State {
   const requirementRelease = (reqId) => RELEASES.find((release) => (release.requirementIds || []).includes(reqId)) || null;
   const projectApps = (projectId) => APPS.filter((item) => item.projectId === projectId);
   const projectPipelines = (projectId) => PIPELINES.filter((item) => item.projectId === projectId);
+  const serviceById = (id) => appById(id);
+  const serviceMeta = (id) => SERVICE_META[id] || null;
+  const serviceApplication = (id) => APPLICATIONS.find((application) => application.serviceIds.includes(id)) || null;
+  const projectApplications = (projectId) => APPLICATIONS.filter((item) => item.projectId === projectId);
+  const pipelineRunById = (id) => PIPELINES.find((item) => item.id === id);
+  const serviceRuns = (serviceId, type = null) => PIPELINES.filter((item) => item.serviceId === serviceId && (!type || item.type === type));
+  const latestServiceRun = (serviceId, type) => serviceRuns(serviceId, type)[0] || null;
   const projectRepos = (projectId) => REPOS.filter((item) => item.projectId === projectId);
   const projectMrs = (projectId) => MRS.filter((item) => item.projectId === projectId);
   const projectDocs = (projectId) => DOCS.filter((item) => item.projectId === projectId);
@@ -1609,6 +1671,27 @@ func Next(state State, picked bool) State {
 
   const isKnowledgeRoute = () => state.route === '#/knowledge' || state.route === '#/knowledge/' || state.route.startsWith('#/knowledge/');
 
+  function pipelineRouteInfo() {
+    const match = state.route.match(/^#\/pipelines\/(service|runs)\/([^/?#]+)\/?$/);
+    if (!match) return null;
+    try {
+      return { kind: match[1], id: decodeURIComponent(match[2]) };
+    } catch (error) {
+      return { kind: match[1], id: null };
+    }
+  }
+
+  function syncPipelineProject() {
+    const info = pipelineRouteInfo();
+    if (!info) return null;
+    const entity = info.kind === 'service' ? serviceById(info.id) : pipelineRunById(info.id);
+    const projectId = entity?.projectId;
+    if (!projectId || !projectById(projectId)) return null;
+    state.projectId = projectId;
+    state.iterationId = projectById(projectId)?.iterationId || state.iterationId;
+    return entity;
+  }
+
   function syncDocProject() {
     const info = docRouteInfo();
     if (!info || info.scope === 'global' || info.edit) return null;
@@ -1633,9 +1716,11 @@ func Next(state State, picked bool) State {
     syncTaskProject();
     syncRepoProject();
     syncDocProject();
+    syncPipelineProject();
+    const isPipelineRoute = state.route === '#/pipelines' || state.route.startsWith('#/pipelines/');
     const meta = taskIdFromRoute()
       ? ROUTES['#/agents']
-      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (ROUTES[state.route] || ROUTES['#/projects'])));
+      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (isPipelineRoute ? ROUTES['#/pipelines'] : (ROUTES[state.route] || ROUTES['#/projects']))));
     const sidebar = $('#sidebar');
     const shell = $('#shell');
     if (meta.placeholder || meta.sidebar === 'none' || (meta.sidebar === 'project' && !PROJECTS.length)) {
@@ -1716,6 +1801,7 @@ func Next(state State, picked bool) State {
     syncTaskProject();
     syncRepoProject();
     syncDocProject();
+    syncPipelineProject();
     const meta = metaArg || ROUTES[state.route] || ROUTES['#/projects'];
     const main = $('#main');
     const scroll = window.scrollY;
@@ -1763,6 +1849,13 @@ func Next(state State, picked bool) State {
     const docInfo = docRouteInfo();
     if (docInfo) return renderDocRoute(docInfo);
     if (state.route.startsWith('#/knowledge/')) return renderDocNotFound({ scope: state.route.startsWith('#/knowledge/global') ? 'global' : 'project' });
+    const pipelineInfo = pipelineRouteInfo();
+    if (pipelineInfo) {
+      if (pipelineInfo.kind === 'service') return renderServicePipelines(pipelineInfo.id);
+      const run = pipelineRunById(pipelineInfo.id);
+      return run ? renderPipelineRunDetail(run.id) : renderPipelineNotFound();
+    }
+    if (state.route.startsWith('#/pipelines/')) return renderPipelineNotFound('流水线地址无效');
     const taskId = taskIdFromRoute();
     if (taskId) return renderTaskDetail(taskId);
     switch (meta.page) {
@@ -2286,7 +2379,7 @@ func Next(state State, picked bool) State {
       <header class="task-page-head">
         <div class="task-head-main">
           <button class="task-back" type="button" data-action="back-task">← <span>${backLabel}</span></button>
-          <div class="task-page-badges"><span class="task-type">${icon('bot', 12)} ${esc(taskType(task))}</span>${pill(task.status)}<span class="tag">${esc(task.agent)}</span>${task.requirementId ? `<span class="tag">${esc(task.requirementId)}</span>` : ''}</div>
+          <div class="task-page-badges"><span class="task-type">${icon('bot', 12)} ${esc(taskType(task))}</span>${pill(task.status)}<span class="tag">${esc(task.agent)}</span>${task.requirementId ? `<span class="tag">${esc(task.requirementId)}</span>` : ''}${task.pipelineRunId ? `<button class="tag pipeline-task-link" type="button" data-action="open-pipeline-run" data-id="${esc(task.pipelineRunId)}">${icon('pipe', 10)} ${esc(task.pipelineRunId)} · ${esc(task.stageName || '失败阶段')}</button>` : ''}</div>
           <h1 class="task-page-title">${esc(task.title)}</h1>
           <div class="task-page-meta">
             <span>${icon('grid', 12)} ${esc(project?.name || '—')}</span>
@@ -2297,6 +2390,7 @@ func Next(state State, picked bool) State {
         <div class="task-head-actions">${headActions}</div>
       </header>
       <div class="task-page-body">
+        ${task.pipelineRunId ? `<div class="pipeline-task-safety">${icon('shield', 14)} 流水线修复任务 · Agent 只读失败日志与仓库，可提交修复分支/MR；无 prod 凭据，不能合并、部署或审批。</div>` : ''}
         ${task._files.length ? `<details class="task-files-panel" open>
           <summary><span class="task-files-title">${icon('folder', 14)} 工作区文件</span><span class="tag">${task._files.length} 个</span><span class="muted">${task._files.filter((file) => file.status).length} 个变更</span><span class="task-files-hint">点击文件查看 Diff</span></summary>
           <div class="task-file-tree">${renderTaskFileTree(task._files, task.id)}</div>
@@ -2938,39 +3032,156 @@ func Next(state State, picked bool) State {
   }
 
   /* ---------------- pages: pipelines ---------------- */
+  function pipelineStatusPill(status) {
+    const tone = ['成功'].includes(status) ? 'success' : ['失败'].includes(status) ? 'danger' : ['运行中', '部署中', '验证中', '预览部署中', '预览验证中', '构建中', '扫描中', '镜像构建中', '预检中'].includes(status) ? 'info' : ['等待审批', '等待部署', '已回滚'].includes(status) ? 'warning' : 'neutral';
+    return `<span class="pill ${tone}">${esc(status)}</span>`;
+  }
+
   function renderPipelines() {
-    const pipelines = projectPipelines(state.projectId).filter((item) => state.pipelineFilter === 'all' || item.status === state.pipelineFilter);
-    const all = projectPipelines(state.projectId);
-    const success = all.filter((item) => item.status === '成功').length;
-    return `
-      ${pageHead('流水线', `项目：${esc(currentProject().name)} · 构建、测试、扫描、签名与 test 部署`, `<button class="btn btn-primary" type="button" data-action="run-pipeline">${icon('play', 14)} 运行流水线</button>`)}
-      <div class="kpi-grid">
-        ${kpi('今日运行', String(all.length), '静态演示数据', { icon: 'pipe', hero: true })}
-        ${kpi('成功率', `${all.length ? Math.round(success / all.length * 100) : 0}%`, `${success} 次成功`, { icon: 'check' })}
-        ${kpi('平均时长', '5m 02s', '构建 + 测试 + 部署', { icon: 'clock' })}
-        ${kpi('运行中', String(all.filter((item) => item.status === '运行中').length), '等待阶段推进', { icon: 'refresh' })}
+    const runs = projectPipelines(state.projectId);
+    const tab = ['services', 'runs'].includes(state.pipelineTab) ? state.pipelineTab : 'services';
+    state.pipelineTab = tab;
+    return `<div class="pipeline-page">
+      ${pageHead('流水线', `项目：${esc(currentProject().name)} · 应用聚合服务，每个服务独立构建、验证与发布`, `<span class="agent-watch-badge">${icon('bot', 13)} Agent 监视中</span><button class="btn btn-primary" type="button" data-action="run-pipeline">${icon('play', 14)} 触发 MR 流水线</button>`)}
+      <div class="tabs pipeline-overview-tabs">
+        <button class="tab ${tab === 'services' ? 'active' : ''}" type="button" data-action="pipeline-tab" data-tab="services">服务流水线<span class="tab-count">${projectApplications(state.projectId).reduce((sum, app) => sum + app.serviceIds.length, 0)}</span></button>
+        <button class="tab ${tab === 'runs' ? 'active' : ''}" type="button" data-action="pipeline-tab" data-tab="runs">运行记录<span class="tab-count">${runs.length}</span></button>
       </div>
-      <div class="chips" style="margin-bottom:12px;">
-        ${[{ id: 'all', label: '全部' }, { id: '成功', label: '成功' }, { id: '运行中', label: '运行中' }, { id: '失败', label: '失败' }].map((item) => `<button class="chip ${state.pipelineFilter === item.id ? 'active' : ''}" type="button" data-action="pipeline-filter" data-filter="${item.id}">${item.label}</button>`).join('')}
+      ${tab === 'services' ? pipelineServiceOverview() : pipelineRunHistory(runs)}
+    </div>`;
+  }
+
+  function pipelineServiceOverview() {
+    const applications = projectApplications(state.projectId);
+    if (!applications.length) return '<div class="empty"><h2>当前项目还没有服务</h2><p>创建服务并绑定代码仓后即可使用流水线。</p></div>';
+    return applications.map((application) => `<section class="pipeline-app-group" data-id="${application.id}">
+      <div class="pipeline-app-head"><div><div class="pipeline-app-title">${icon('grid', 15)} ${esc(application.name)}<span class="tag">逻辑应用</span></div><p>${esc(application.description)} · ${application.serviceIds.length} 个独立服务</p></div><span class="pipeline-app-note">应用不持有统一版本</span></div>
+      <div class="pipeline-service-grid">${application.serviceIds.map((serviceId) => pipelineServiceCard(serviceId)).join('')}</div>
+    </section>`).join('');
+  }
+
+  function pipelineServiceCard(serviceId) {
+    const service = serviceById(serviceId);
+    const meta = serviceMeta(serviceId);
+    if (!service || !meta) return '';
+    return `<article class="pipeline-service-card" data-id="${serviceId}">
+      <div class="pipeline-service-head"><div class="pipeline-service-icon">${icon('cube', 17)}</div><div><h3>${esc(service.name)}</h3><p>${esc(meta.stack)} · Owner ${esc(meta.owner)}</p></div>${meta.changedSinceProd ? '<span class="tag tag-info">有变更</span>' : '<span class="tag">版本稳定</span>'}</div>
+      <div class="pipeline-service-repo">${icon('git', 11)} ${esc(meta.repository)}</div>
+      <div class="pipeline-service-envs"><span>test <b>${esc(service.envs.test?.version || '未部署')}</b></span><span>prod <b>${esc(service.envs.prod?.version || '未部署')}</b></span></div>
+      <div class="pipeline-mini-grid">${['mr', 'test', 'prod'].map((type) => {
+        const run = latestServiceRun(serviceId, type);
+        return `<button class="pipeline-mini" type="button" data-action="open-service-pipeline" data-id="${serviceId}" data-type="${type}"><span>${PIPELINE_TYPE_LABEL[type]}</span>${run ? pipelineStatusPill(run.status) : '<span class="faint">暂无运行</span>'}<small>${run ? esc(run.id) : '尚未触发'}</small></button>`;
+      }).join('')}</div>
+      <div class="pipeline-service-foot"><span>${meta.changedSinceProd ? (meta.testVerifiedDigest ? 'test 已验证 · 可进入发布评估' : '有代码变更 · 等待 test 验证') : '无需发布 · 无代码变更'}</span><button class="card-link" type="button" data-action="open-service-pipeline" data-id="${serviceId}" data-type="mr">查看流水线 →</button></div>
+    </article>`;
+  }
+
+  function pipelineRunHistory(runs) {
+    const filtered = runs.filter((run) => (state.pipelineTypeFilter === 'all' || run.type === state.pipelineTypeFilter) && (state.pipelineRunFilter === 'all' || run.status === state.pipelineRunFilter));
+    const statuses = [...new Set(runs.map((run) => run.status))];
+    return `<section class="card"><div class="card-body">
+      <div class="pipeline-run-filters"><select class="select" data-action="pipeline-type-filter" aria-label="流水线类型"><option value="all">全部类型</option>${Object.entries(PIPELINE_TYPE_LABEL).map(([value, label]) => `<option value="${value}" ${state.pipelineTypeFilter === value ? 'selected' : ''}>${label}</option>`).join('')}</select><div class="chips">${['all', ...statuses].map((status) => `<button class="chip ${state.pipelineRunFilter === status ? 'active' : ''}" type="button" data-action="pipeline-run-filter" data-filter="${status}">${status === 'all' ? '全部状态' : esc(status)}</button>`).join('')}</div></div>
+      <div class="table-wrap"><table class="pipeline-run-table"><thead><tr><th>运行</th><th>服务</th><th>类型</th><th>分支 / Commit</th><th>状态</th><th>触发</th><th>时间</th><th></th></tr></thead><tbody>
+        ${filtered.length ? filtered.map((run) => `<tr class="row-click" data-action="open-pipeline-run" data-id="${run.id}" tabindex="0"><td><b class="cell-id">${esc(run.id)}</b></td><td><span class="tag">${esc(run.serviceId)}</span></td><td>${esc(PIPELINE_TYPE_LABEL[run.type])}</td><td><div class="cell-main"><b>${esc(run.branch)}</b><small>${esc(run.commit)}</small></div></td><td>${pipelineStatusPill(run.status)}</td><td>${esc(run.triggerType)} · ${esc(run.triggeredBy)}</td><td>${esc(run.time)}</td><td>→</td></tr>`).join('') : `<tr><td colspan="8">${emptyTable('当前筛选下没有流水线运行')}</td></tr>`}
+      </tbody></table></div>
+    </div></section>`;
+  }
+
+  function renderServicePipelines(serviceId) {
+    const service = serviceById(serviceId);
+    const meta = serviceMeta(serviceId);
+    const application = serviceApplication(serviceId);
+    if (!service || !meta || !application) return renderPipelineNotFound('服务不存在或已释放');
+    const type = ['mr', 'test', 'prod'].includes(state.servicePipelineTab) ? state.servicePipelineTab : 'mr';
+    state.servicePipelineTab = type;
+    const runs = serviceRuns(serviceId, type);
+    return `<div class="service-pipeline-page">
+      <button class="task-back" type="button" data-action="back-pipeline-list">← 返回服务流水线</button>
+      ${pageHead(service.name, `${esc(application.name)} · ${esc(meta.repository)} · ${esc(meta.stack)}`, `<button class="btn btn-outline" type="button" data-action="new-mr-run" data-id="${serviceId}">${icon('play', 14)} 触发 MR</button><button class="btn btn-primary" type="button" data-action="new-prod-run" data-id="${serviceId}">${icon('rocket', 14)} 发起 Prod 流水线</button>`)}
+      <div class="service-version-strip"><div><span>test 环境</span><b>${esc(service.envs.test?.version || '未部署')}</b><small>${esc(service.envs.test?.digest || '—')}</small></div><div><span>prod 环境</span><b>${esc(service.envs.prod?.version || '未部署')}</b><small>${esc(service.envs.prod?.digest || '—')}</small></div><div><span>发布评估</span><b>${meta.changedSinceProd ? (meta.candidateVersion || '待构建') : '无需发布'}</b><small>${meta.changedSinceProd ? (meta.testVerifiedDigest ? `已验证 ${meta.testVerifiedDigest}` : '尚无有效 test 验证') : '自上次 prod 后无代码变更'}</small></div></div>
+      <div class="tabs service-pipeline-tabs">${Object.entries(PIPELINE_TYPE_LABEL).map(([value, label]) => `<button class="tab ${type === value ? 'active' : ''}" type="button" data-action="service-pipeline-tab" data-tab="${value}">${label}<span class="tab-count">${serviceRuns(serviceId, value).length}</span></button>`).join('')}</div>
+      ${pipelineTemplateCard(serviceId, type)}
+      <section class="card pipeline-service-runs"><div class="card-head"><div><div class="card-title">运行记录</div><div class="card-sub">保留每次运行的阶段、制品与 Agent 修复记录</div></div></div><div class="card-body"><div class="table-wrap"><table class="pipeline-run-table"><thead><tr><th>运行</th><th>Commit</th><th>状态</th><th>触发</th><th>时间</th><th>关联</th><th></th></tr></thead><tbody>
+        ${runs.length ? runs.map((run) => `<tr class="row-click" data-action="open-pipeline-run" data-id="${run.id}" tabindex="0"><td><b class="cell-id">${esc(run.id)}</b></td><td><span class="release-digest">${esc(run.commit)}</span></td><td>${pipelineStatusPill(run.status)}</td><td>${esc(run.triggerType)} · ${esc(run.triggeredBy)}</td><td>${esc(run.time)}</td><td>${esc(run.mrId || run.releaseId || run.agentTaskId || '—')}</td><td>→</td></tr>`).join('') : `<tr><td colspan="7">${emptyTable('该服务还没有此类流水线运行')}</td></tr>`}
+      </tbody></table></div></div></section>
+    </div>`;
+  }
+
+  function pipelineTemplateCard(serviceId, type) {
+    const rules = {
+      mr: 'MR 创建 / 更新自动触发 · 检查 + 单服务预览 · 人类审批后合并',
+      test: '合并 main 自动构建 · Maintainer / Owner 手动部署 test · 验证失败自动回滚',
+      prod: '发布窗口 + 有效 test 验证 + 生产审批人 · 滚动更新 · 失败自动回滚'
+    };
+    return `<section class="pipeline-template-card" data-type="${type}"><div class="pipeline-template-head"><div><b>${PIPELINE_TYPE_LABEL[type]}模板</b><p>${rules[type]}</p></div><span class="tag">${type === 'mr' ? '预览 TTL 24h' : type === 'test' ? '部署需手动确认' : '服务独立审批'}</span></div><div class="pipeline-template-stages">${PIPELINE_STAGE_NAMES[type].map((name, index) => `<span class="pipeline-stage-chip"><i>${index + 1}</i>${esc(name)}</span>`).join('<span class="pipeline-stage-arrow">→</span>')}</div></section>`;
+  }
+
+  function renderPipelineNotFound(message = '流水线运行不存在') {
+    return `<div class="empty"><div class="empty-icon">${icon('pipe', 28)}</div><h2>${esc(message)}</h2><p>请返回服务流水线查看可用记录。</p><button class="btn btn-primary" type="button" data-action="back-pipeline-list">返回流水线</button></div>`;
+  }
+
+  function renderPipelineRunDetail(runId) {
+    const run = pipelineRunById(runId);
+    if (!run) return renderPipelineNotFound();
+    const service = serviceById(run.serviceId);
+    const meta = serviceMeta(run.serviceId);
+    const application = serviceApplication(run.serviceId);
+    if (!service || !meta || !application) return renderPipelineNotFound();
+    const task = run.agentTaskId ? taskById(run.agentTaskId) : null;
+    const release = run.releaseId ? releaseById(run.releaseId) : null;
+    const linkedMr = run.mrId ? MRS.find((mr) => mr.id === run.mrId) : null;
+    const actions = [];
+    if (run.type === 'mr' && run.previewUrl) actions.push(`<a class="btn btn-outline" href="${esc(run.previewUrl)}" target="_blank" rel="noopener">打开单服务预览 ${icon('external', 12)}</a>`);
+    if (run.type === 'mr' && (['运行中', '预览部署中', '预览验证中'].includes(run.status) || (run.status === '失败' && run.agentTaskId))) actions.push(`<button class="btn btn-outline" type="button" data-action="simulate-pipeline-failure" data-id="${run.id}">${icon('alert', 13)} ${run.status === '失败' ? '再次触发相同失败（演示）' : '模拟阶段失败（演示）'}</button>`);
+    if (run.type === 'test' && run.status === '等待部署') actions.push(`<button class="btn btn-primary" type="button" data-action="deploy-test-run" data-id="${run.id}">${icon('rocket', 14)} 部署测试环境</button>`);
+    if (run.type === 'test' && run.status === '成功') actions.push(`<button class="btn btn-primary" type="button" data-action="new-prod-run" data-id="${run.serviceId}">发起 Prod 流水线</button>`);
+    if (run.type === 'prod' && run.status === '等待审批') actions.push(`<button class="btn btn-primary" type="button" data-action="approve-prod-run" data-id="${run.id}">${icon('check', 14)} 生产审批</button>`);
+    if (run.type === 'prod' && run.status === '已批准') actions.push(`<button class="btn btn-primary" type="button" data-action="deploy-prod-run" data-id="${run.id}">${icon('rocket', 14)} 开始滚动发布</button>`);
+    if (run.type === 'prod' && run.status === '成功') actions.push(`<button class="btn btn-danger" type="button" data-action="rollback-pipeline" data-id="${run.id}">${icon('rotate', 14)} 回滚上一 digest</button>`);
+    if (['失败', '已回滚', '已取消'].includes(run.status)) actions.push(`<button class="btn btn-outline" type="button" data-action="rerun-pipeline" data-id="${run.id}">${icon('rotate', 14)} 重跑</button>`);
+    return `<div class="pipeline-run-detail" data-id="${run.id}" data-type="${run.type}">
+      <button class="task-back" type="button" data-action="back-service-pipeline" data-id="${run.serviceId}" data-type="${run.type}">← 返回 ${esc(run.serviceId)} · ${PIPELINE_TYPE_LABEL[run.type]}</button>
+      ${pageHead(`${PIPELINE_TYPE_LABEL[run.type]} · ${run.id}`, `${esc(application.name)} / ${esc(service.name)} · ${esc(run.branch)} · ${esc(run.commit)}`, actions.join(''))}
+      <div class="pipeline-run-summary">
+        <div><span>运行状态</span>${pipelineStatusPill(run.status)}<small>${esc(run.duration)} · ${esc(run.time)}</small></div>
+        <div><span>触发方式</span><b>${esc(run.triggerType)}</b><small>${esc(run.triggeredBy)}</small></div>
+        <div><span>服务负责人</span><b>${esc(meta.owner)}</b><small>${esc(meta.repository)}</small></div>
+        <div><span>镜像 digest</span><b class="mono">${esc(run.artifactDigest || '尚未产出')}</b><small>${run.signed ? '已签名 · SBOM · provenance' : '未满足制品门禁'}</small></div>
       </div>
-      <section class="card"><div class="card-body" style="padding-top:12px;">
-        <div class="table-wrap"><table>
-          <thead><tr><th>运行</th><th>应用</th><th>分支 / Commit</th><th>阶段</th><th>状态</th><th>时长</th><th>触发人</th><th></th></tr></thead>
-          <tbody>
-            ${pipelines.length ? pipelines.map((run) => `<tr class="row-click" data-action="open-run" data-id="${run.id}" tabindex="0">
-              <td><div class="cell-main"><b>${esc(run.id)}</b><small>${esc(run.time)}</small></div></td>
-              <td><span class="tag">${icon('cube', 11)} ${esc(appById(run.appId)?.name || run.appId)}</span></td>
-              <td><div class="cell-main"><b style="font-family:var(--mono);font-size:10.5px;">${esc(run.branch)}</b><small>${esc(run.commit)}</small></div></td>
-              <td><div class="flex" style="gap:3px;">${run.stages.map((stage) => `<span class="dot ${stage.status === '成功' ? 'success' : stage.status === '失败' ? 'danger' : stage.status === '运行中' ? 'info' : 'neutral'}" title="${esc(stage.name)}: ${esc(stage.status)}"></span>`).join('')}</div></td>
-              <td>${pill(run.status)}</td>
-              <td>${esc(run.duration)}</td>
-              <td>${esc(run.triggeredBy)}</td>
-              <td><span class="muted">→</span></td>
-            </tr>`).join('') : `<tr><td colspan="8">${emptyTable('当前筛选下没有流水线运行')}</td></tr>`}
-          </tbody>
-        </table></div>
-      </div></section>
-    `;
+      ${run.failureSummary ? `<div class="pipeline-failure-banner">${icon('alert', 17)}<div><b>失败摘要</b><p>${esc(run.failureSummary)}</p></div></div>` : ''}
+      <div class="pipeline-detail-grid">
+        <div class="pipeline-detail-main">
+          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个阶段独立记录状态、耗时与日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body"><div class="pipeline-stage-timeline">${run.stages.map((stage, index) => `<div class="pipeline-stage-row ${stage.status === '失败' ? 'failed' : stage.status === '运行中' ? 'running' : ''}"><span class="pipeline-stage-index">${stage.status === '成功' ? icon('check', 12) : index + 1}</span><div class="pipeline-stage-copy"><b>${esc(stage.name)}</b><small>${stage.status === '失败' ? esc(run.failureSummary || '阶段执行失败') : stage.status === '运行中' ? 'Agent 正在观察阶段输出' : stage.status === '等待中' ? '等待前置阶段与门禁' : '阶段执行记录已归档'}</small></div><span class="pipeline-stage-state ${stage.status === '成功' ? 'success' : stage.status === '失败' ? 'danger' : stage.status === '运行中' ? 'info' : stage.status === '已跳过' || stage.status === '已取消' ? 'neutral' : 'warning'}">${esc(stage.status)}</span><span class="pipeline-stage-duration">${esc(stage.duration)}</span></div>`).join('')}</div></div></section>
+          <section class="card"><div class="card-head"><div><div class="card-title">事件与审计轨迹</div><div class="card-sub">运行、部署、审批和 Agent 触发按时间记录</div></div></div><div class="card-body"><div class="pipeline-event-list">${run.events.map((event) => `<div class="pipeline-event-row"><time>${esc(event.time)}</time><span class="tag">${esc(event.type)}</span><p>${esc(event.text)}</p></div>`).join('')}</div></div></section>
+          <details class="pipeline-log-details"><summary>查看运行日志</summary><pre>${esc(run.logs)}</pre></details>
+        </div>
+        <aside class="pipeline-detail-side">
+          <section class="card"><div class="card-head"><div class="card-title">制品与追溯</div></div><div class="card-body"><div class="pipeline-meta-list">
+            <div><span>服务 / 应用</span><b>${esc(service.name)} / ${esc(application.name)}</b></div>
+            <div><span>代码仓</span><b>${esc(meta.repository)}</b></div>
+            <div><span>Commit</span><b class="mono">${esc(run.commit)}</b></div>
+            <div><span>镜像 digest</span><b class="mono">${esc(run.artifactDigest || '—')}</b></div>
+            <div><span>供应链</span><b>${run.signed && run.sbom && run.provenance ? '签名 ✓ · SBOM ✓ · provenance ✓' : '制品门禁未通过'}</b></div>
+            ${linkedMr ? `<div><span>关联 MR</span><button class="card-link" type="button" data-action="open-pipeline-mr" data-repo="${linkedMr.repoId}" data-id="${linkedMr.id}">${esc(linkedMr.id)} · ${esc(linkedMr.title)} →</button></div>` : ''}
+            ${release ? `<div><span>发布排期</span><button class="card-link" type="button" data-action="open-release" data-id="${release.id}">${esc(release.id)} · ${esc(release.name)} →</button></div><div><span>关联需求</span><b>${esc((release.requirementIds || []).join(' · ') || '—')}</b></div>` : ''}
+          </div></div></section>
+          ${pipelineTypeDetailCard(run)}
+          ${run.approval ? `<section class="card pipeline-approval-card"><div class="card-head"><div><div class="card-title">生产审批</div><div class="card-sub">审批绑定服务、digest 与发布排期</div></div>${pipelineStatusPill(run.approval.status)}</div><div class="card-body"><div class="pipeline-meta-list"><div><span>所需角色</span><b>${esc(run.approval.requiredRole)}</b></div><div><span>发起人</span><b>${esc(run.approval.initiator)}</b></div><div><span>审批人</span><b>${esc(run.approval.approver || '待审批')}</b></div><div><span>有效期至</span><b>${esc(run.approval.expiresAt)}</b></div></div><p class="pipeline-side-note">项目创建人默认拥有生产审批人角色；发起人具备该角色时可自审。digest 或发布范围变化后需重新审批。</p></div></section>` : ''}
+          <section class="card pipeline-agent-card"><div class="card-head"><div><div class="card-title">Agent 流水线监视</div><div class="card-sub">失败阶段自动触发排查与修复</div></div>${icon('bot', 17)}</div><div class="card-body">${task ? `<div class="pipeline-agent-task"><div class="flex">${pill(task.status)}<span class="tag">${esc(task.type)}</span></div><b>${esc(task.title)}</b><p><strong>根因 / 进展：</strong>${esc(task.summary)}</p><small>${esc(run.id)} · ${esc(run.stages.find((stage) => stage.status === '失败')?.name || task.stageName || '失败阶段')} · 第 ${task.attempt || 1} 次尝试</small><button class="btn btn-outline btn-sm" type="button" data-action="open-task-page" data-id="${task.id}">查看 Agent 修复任务 →</button></div>` : `<div class="pipeline-agent-idle"><b>${run.failureSummary ? '未创建修复任务' : '正在监听全部阶段'}</b><p>${run.failureSummary ? esc(run.failureSummary) : '发生失败或超时后自动创建「流水线修复」任务；同一失败特征不会重复创建。'}</p><small>Agent 无 prod 凭据，不能合并、部署或审批。</small></div>`}</div></section>
+        </aside>
+      </div>
+    </div>`;
+  }
+
+  function pipelineTypeDetailCard(run) {
+    if (run.type === 'mr') {
+      return `<section class="card"><div class="card-head"><div class="card-title">MR 检查与预览</div></div><div class="card-body"><div class="pipeline-meta-list"><div><span>关联 MR</span><b>${esc(run.mrId || '—')}</b></div><div><span>预览地址</span><b class="break-all">${esc(run.previewUrl || '预览尚未就绪')}</b></div><div><span>预览范围</span><b>仅 ${esc(run.serviceId)}，依赖指向 test</b></div><div><span>合并门禁</span><b>检查全绿 + 预览健康 + 人工审批合并</b></div></div><p class="pipeline-side-note">预览 TTL 24 小时，MR 合并或关闭后自动清理；预览制品不具备 prod 晋升资格。</p></div></section>`;
+    }
+    if (run.type === 'test') {
+      const verification = run.testVerification;
+      return `<section class="card"><div class="card-head"><div class="card-title">Test 候选与验证</div></div><div class="card-body"><div class="pipeline-meta-list"><div><span>候选版本</span><b>${esc(run.candidateVersion || '待生成')}</b></div><div><span>部署方式</span><b>Maintainer / Owner 手动确认</b></div><div><span>验证状态</span><b>${verification ? esc(verification.status) : run.status === '等待部署' ? '等待部署后验证' : '未形成有效验证'}</b></div>${verification ? `<div><span>冒烟 / E2E</span><b>${esc(verification.smoke)} / ${esc(verification.e2e)}</b></div><div><span>验证有效期</span><b>${esc(verification.expiresAt)}</b></div>` : ''}</div><p class="pipeline-side-note">同一 digest 进入 test 与 prod；test 部署或验证失败自动回滚，不形成发布资格。</p></div></section>`;
+    }
+    return `<section class="card"><div class="card-head"><div class="card-title">滚动发布参数</div></div><div class="card-body"><div class="pipeline-meta-list"><div><span>目标版本</span><b>${esc(run.candidateVersion || '—')}</b></div><div><span>上一 prod digest</span><b class="mono">${esc(run.previousDigest || '—')}</b></div><div><span>部署策略</span><b>滚动更新 · maxSurge 25% · maxUnavailable 0</b></div><div><span>观察窗口</span><b>10 分钟 · 错误率 / 延迟 / 重启</b></div></div><p class="pipeline-side-note">readiness、冒烟或观察窗口失败自动回滚上一 prod digest；数据库只做向前兼容迁移。</p></div></section>`;
   }
 
   /* ---------------- pages: runtime ---------------- */
@@ -3874,25 +4085,6 @@ func Next(state State, picked bool) State {
     openPanel({ title: task.title, sub: `${task.id} · ${task.agent}`, body, footer, wide: true });
   }
 
-  function openPipelineDrawer(id) {
-    const run = PIPELINES.find((item) => item.id === id);
-    if (!run) return;
-    const body = `
-      <div class="drawer-section"><div class="flex" style="flex-wrap:wrap;">${pill(run.status)}<span class="tag">${esc(run.id)}</span><span class="tag">${esc(appById(run.appId)?.name || run.appId)}</span></div>
-        <div class="meta-grid" style="margin-top:12px;">
-          <div class="meta-item"><div class="meta-label">分支</div><div class="meta-value">${esc(run.branch)}</div></div>
-          <div class="meta-item"><div class="meta-label">Commit</div><div class="meta-value" style="font-family:var(--mono);font-size:10.5px;">${esc(run.commit)}</div></div>
-          <div class="meta-item"><div class="meta-label">触发人</div><div class="meta-value">${esc(run.triggeredBy)}</div></div>
-          <div class="meta-item"><div class="meta-label">耗时</div><div class="meta-value">${esc(run.duration)}</div></div>
-        </div>
-      </div>
-      <div class="drawer-section"><div class="drawer-section-title">阶段</div><div class="timeline">${run.stages.map((stage) => `<div class="timeline-item ${stage.status === '成功' ? 'done' : stage.status === '失败' ? 'failed' : stage.status === '运行中' ? 'active' : ''}"><span class="timeline-dot"></span><div class="timeline-content"><b>${esc(stage.name)}</b><small>${esc(stage.status)} · ${esc(stage.duration)}</small></div></div>`).join('')}</div></div>
-      <div class="drawer-section"><div class="drawer-section-title">日志</div><div class="log-block">${esc(run.logs)}</div></div>
-      <div class="drawer-section"><div class="drawer-section-title">制品</div><div class="release-note">镜像 harbor/${esc(appById(run.appId)?.name || 'app')}:sha-${esc(run.commit)}<br>SBOM · cosign signature · test report</div></div>
-    `;
-    openPanel({ title: `流水线 ${run.id}`, sub: `${appById(run.appId)?.name || ''} · ${run.branch}`, body, footer: `<button class="btn btn-outline" type="button" data-action="close-overlay">关闭</button><button class="btn btn-primary" type="button" data-action="rerun-pipeline" data-id="${run.id}">${icon('rotate', 14)} 重跑</button>`, wide: true });
-  }
-
   function openAppDrawer(id) {
     const app = appById(id);
     if (!app) return;
@@ -4124,6 +4316,7 @@ func Next(state State, picked bool) State {
     if (!release) return;
     const iteration = iterationById(release.iterationId);
     const reqs = (release.requirementIds || []).map((reqId) => requirementById(reqId)).filter(Boolean);
+    const candidates = releaseCandidates(release);
     const body = `<div class="drawer-section">
       <div class="meta-grid">
         <div class="meta-item"><div class="meta-label">状态</div><div class="meta-value">${pill(releaseStatus(release))}</div></div>
@@ -4145,7 +4338,15 @@ func Next(state State, picked bool) State {
         </tr>`).join('') : '<tr><td colspan="5">暂无关联需求</td></tr>'}</tbody>
       </table></div>
     </div>
-    <p class="hint">发布管理仅用于排期。</p>`;
+    <div class="drawer-section">
+      <div class="drawer-section-title">发布候选服务 · 需求 + 变更推导</div>
+      <div class="pipeline-release-candidates">${candidates.length ? candidates.map((item) => {
+        const prodRun = PIPELINES.find((run) => run.serviceId === item.serviceId && run.type === 'prod' && run.releaseId === release.id);
+        return `<div class="pipeline-release-candidate"><span class="tag">${esc(item.serviceId)}</span><div><b>${item.changed ? esc(item.candidateVersion || '待构建') : '无代码变更'}</b><small>${item.verified ? esc(item.verifiedDigest) : '无有效 test 验证'}</small></div><span class="pill ${prodRun?.status === '成功' ? 'success' : prodRun?.status === '失败' || prodRun?.status === '已回滚' ? 'danger' : item.eligible ? 'info' : 'neutral'}">${prodRun ? esc(prodRun.status) : item.eligible ? '待发布' : esc(item.reason)}</span></div>`;
+      }).join('') : '<div class="empty-table">尚未推导出候选服务</div>'}</div>
+      <p class="pipeline-side-note">各服务独立审批、独立滚动发布；未变更服务保持原版本。不存在整批统一审批。</p>
+    </div>
+    <p class="hint">发布排期提供时间窗口与候选服务，实际发布在服务流水线中按服务独立执行。</p>`;
     openPanel({ title: release.name, sub: `${release.id} · ${iteration?.name || ''} · 发布排期`, body, extraWide: true });
   }
 
@@ -4218,16 +4419,37 @@ func Next(state State, picked bool) State {
     });
   }
 
-  function openPipelineForm() {
-    const apps = projectApps(state.projectId);
+  function openPipelineForm(serviceId = null) {
+    const services = projectApps(state.projectId);
     openPanel({
-      title: '运行流水线', sub: '构建、测试、扫描、签名并部署 test', variant: 'modal',
+      title: '触发 MR 流水线', sub: '检查 + 单服务预览 · 不自动部署 test/prod', variant: 'modal',
       body: `<form id="pipeline-form" data-form="run-pipeline">
-        <div class="field"><label for="pipeline-app">应用</label><select id="pipeline-app" name="appId" class="select" required>${apps.map((app) => `<option value="${app.id}">${esc(app.name)}</option>`).join('')}</select></div>
-        <div class="field"><label for="pipeline-branch">分支</label><input id="pipeline-branch" name="branch" class="input" required value="main" placeholder="例如：feat/order-timeout"></div>
-        <div class="form-hint">流水线会在平台集群的专用构建节点池运行，默认拒绝出站；构建 Job 不持有 prod 部署凭据。</div>
-        <div class="btn-row" style="justify-content:flex-end;margin-top:18px;"><button class="btn btn-outline" type="button" data-action="close-overlay">取消</button><button class="btn btn-primary" type="submit">开始运行</button></div>
+        <div class="field"><label for="pipeline-service">服务</label><select id="pipeline-service" name="serviceId" class="select" required>${services.map((service) => `<option value="${service.id}" ${service.id === serviceId ? 'selected' : ''}>${esc(service.name)} · ${esc(serviceMeta(service.id)?.repository || '')}</option>`).join('')}</select></div>
+        <div class="field-row"><div class="field"><label for="pipeline-branch">源分支</label><input id="pipeline-branch" name="branch" class="input" required value="feat/order-timeout" placeholder="例如：feat/order-timeout"></div><div class="field"><label for="pipeline-mr">关联 MR</label><input id="pipeline-mr" name="mrId" class="input" value="!130" required placeholder="例如：!130"></div></div>
+        <div class="release-note">将执行静态检查、构建与测试、预览镜像、单服务预览部署和验证。预览 TTL 24 小时；合并仍需人工审批。</div>
+        <div class="btn-row" style="justify-content:flex-end;margin-top:18px;"><button class="btn btn-outline" type="button" data-action="close-overlay">取消</button><button class="btn btn-primary" type="submit">开始检查</button></div>
       </form>`
+    });
+  }
+
+  function openProdRunForm(serviceId, releaseId = null) {
+    const service = serviceById(serviceId);
+    const meta = serviceMeta(serviceId);
+    if (!service || !meta) return;
+    const releases = projectIterations(service.projectId).flatMap((iteration) => iterationReleases(iteration.id));
+    const selected = releaseById(releaseId) || releases.find((release) => releaseStatus(release) === '进行中' && releaseCandidates(release).some((item) => item.serviceId === serviceId && item.eligible)) || releases.find((release) => releaseStatus(release) === '进行中') || releases[0];
+    const eligibility = selected ? prodEligibility(serviceId, selected.id) : { ok: false, reasons: ['当前项目还没有发布排期'] };
+    const candidates = selected ? releaseCandidates(selected) : [];
+    openPanel({
+      title: `发起 Prod 流水线 · ${esc(service.name)}`, sub: '服务独立晋升 · 绑定 test 验证 digest 与发布窗口', variant: 'modal',
+      body: releases.length ? `<form id="prod-run-form" data-form="create-prod-run">
+        <input type="hidden" name="serviceId" value="${esc(serviceId)}">
+        <div class="field"><label for="prod-release">发布排期</label><select id="prod-release" name="releaseId" class="select" data-action="prod-release-select" data-id="${esc(serviceId)}" required>${releases.map((release) => `<option value="${release.id}" ${selected?.id === release.id ? 'selected' : ''}>${esc(release.id)} · ${esc(release.name)} · ${releaseStatus(release)}</option>`).join('')}</select></div>
+        <div class="service-version-strip"><div><span>候选版本</span><b>${esc(meta.candidateVersion || '—')}</b><small>${esc(meta.testVerifiedDigest || '无有效 test 验证')}</small></div><div><span>当前 prod</span><b>${esc(service.envs.prod?.version || '未部署')}</b><small>${esc(service.envs.prod?.digest || '—')}</small></div><div><span>审批角色</span><b>生产审批人</b><small>项目创建人默认拥有 · 可自审</small></div></div>
+        ${eligibility.ok ? '<div class="release-note">预检通过：服务属于本次候选、处于发布窗口、test 验证有效，digest 可用于滚动发布。</div>' : `<div class="pipeline-gate-errors"><b>暂不能发起 Prod 流水线</b><ul>${eligibility.reasons.map((reason) => `<li>${esc(reason)}</li>`).join('')}</ul></div>`}
+        <div class="drawer-section" style="margin-top:14px;"><div class="drawer-section-title">本次候选服务</div><div class="pipeline-release-candidates">${candidates.length ? candidates.map((item) => `<div class="pipeline-release-candidate"><span class="tag">${esc(item.serviceId)}</span><div><b>${item.changed ? esc(item.candidateVersion || '待构建') : '无代码变更'}</b><small>${item.verified ? esc(item.verifiedDigest) : '无有效 test 验证'}</small></div><span class="pill ${item.eligible ? 'success' : 'neutral'}">${item.eligible ? '可发布' : esc(item.reason)}</span></div>`).join('') : '<div class="empty-table">该发布排期没有推导出候选服务</div>'}</div></div>
+        <div class="btn-row" style="justify-content:flex-end;margin-top:18px;"><button class="btn btn-outline" type="button" data-action="close-overlay">取消</button><button class="btn btn-primary" type="submit" ${eligibility.ok ? '' : 'disabled'}>提交并等待审批</button></div>
+      </form>` : '<div class="empty"><h2>请先创建发布排期</h2><p>Prod 流水线必须关联当前迭代中处于发布窗口内的发布排期。</p></div>'
     });
   }
 
@@ -4372,7 +4594,7 @@ func Next(state State, picked bool) State {
               resetRequirementFilters();
               resetDefectFilters();
               resetKnowledgeFilters();
-              state.pipelineFilter = 'all';
+              state.pipelineRunFilter = 'all';
               state.membersPage = 1;
               state.docContext = null;
               toast(`已切换到 ${project.name}。`, 'info');
@@ -4384,10 +4606,24 @@ func Next(state State, picked bool) State {
           return;
         }
         if (action === 'rebuild-index') { rebuildIndex(); return; }
-        if (action === 'pipeline-filter') { state.pipelineFilter = target.dataset.filter; renderMain(); return; }
-        if (action === 'open-run') { openPipelineDrawer(id); return; }
+        if (action === 'pipeline-tab') { state.pipelineTab = target.dataset.tab; renderMain(); return; }
+        if (action === 'pipeline-run-filter') { state.pipelineRunFilter = target.dataset.filter; renderMain(); return; }
+        if (action === 'open-service-pipeline') { state.servicePipelineTab = target.dataset.type || 'mr'; navigate(`#/pipelines/service/${encodeURIComponent(id)}`); return; }
+        if (action === 'service-pipeline-tab') { state.servicePipelineTab = target.dataset.tab; renderMain(); return; }
+        if (action === 'back-pipeline-list') { state.pipelineTab = 'services'; navigate('#/pipelines'); return; }
+        if (action === 'open-pipeline-run') { navigate(`#/pipelines/runs/${encodeURIComponent(id)}`); return; }
+        if (action === 'open-run') { navigate(`#/pipelines/runs/${encodeURIComponent(id)}`); return; }
+        if (action === 'back-service-pipeline') { state.servicePipelineTab = target.dataset.type || 'mr'; navigate(`#/pipelines/service/${encodeURIComponent(id)}`); return; }
+        if (action === 'open-pipeline-mr') { closeOverlay(); navigate(`#/code/${encodeURIComponent(target.dataset.repo)}/mrs/${encodeURIComponent(id.replace(/^!/, ''))}`); return; }
         if (action === 'rerun-pipeline') { rerunPipeline(id); return; }
         if (action === 'run-pipeline') { openPipelineForm(); return; }
+        if (action === 'new-mr-run') { openPipelineForm(id); return; }
+        if (action === 'new-prod-run') { openProdRunForm(id); return; }
+        if (action === 'deploy-test-run') { deployTestRun(id); return; }
+        if (action === 'approve-prod-run') { approveProdRun(id); return; }
+        if (action === 'deploy-prod-run') { deployProdRun(id); return; }
+        if (action === 'rollback-pipeline') { rollbackPipelineDeployment(id); return; }
+        if (action === 'simulate-pipeline-failure') { simulatePipelineFailure(id); return; }
         if (action === 'env-switch') { state.env = target.dataset.env; renderMain(); return; }
         if (action === 'open-app') { openAppDrawer(id); return; }
         if (action === 'open-url') { const app = appById(id); if (app) toast(app.envs[state.env]?.url || '演示地址', 'info', '统一域名'); return; }
@@ -4416,6 +4652,8 @@ func Next(state State, picked bool) State {
       if (!target) return;
       const action = target.dataset.action;
       const id = target.dataset.id;
+      if (action === 'pipeline-type-filter') { state.pipelineTypeFilter = target.value; renderMain(); return; }
+      if (action === 'prod-release-select') { openProdRunForm(id, target.value); return; }
       if (action === 'iteration-switch') { state.iterationId = target.value; resetRequirementFilters(); resetDefectFilters(); renderMain(); return; }
       if (action === 'req-status-filter') { state.reqStatusFilter = target.value; state.reqPage = 1; renderMain(); return; }
       if (action === 'req-priority-filter') { state.reqPriorityFilter = target.value; state.reqPage = 1; renderMain(); return; }
@@ -4503,6 +4741,7 @@ func Next(state State, picked bool) State {
       else if (type === 'new-release') submitRelease(form);
       else if (type === 'repo-settings') submitRepoSettings(form);
       else if (type === 'run-pipeline') submitPipeline(form);
+      else if (type === 'create-prod-run') submitProdRun(form);
       else if (type === 'save-doc') submitDocEdit(form);
       else if (type === 'create-doc') submitDocCreate(form);
       else if (type === 'mcp-test') submitMcpTest(form);
@@ -4621,7 +4860,7 @@ func Next(state State, picked bool) State {
     resetRequirementFilters();
     resetDefectFilters();
     resetKnowledgeFilters();
-    state.pipelineFilter = 'all';
+    state.pipelineRunFilter = 'all';
     state.membersPage = 1;
     closeOverlay();
     const meta = ROUTES[state.route];
@@ -4678,7 +4917,10 @@ func Next(state State, picked bool) State {
     purge(TASKS, (item) => item.projectId === projectId);
     purge(RELEASES, (item) => item.projectId === projectId);
     purge(APPS, (item) => item.projectId === projectId);
-    purge(PIPELINES, (item) => item.projectId === projectId || appIds.has(item.appId));
+    purge(PIPELINES, (item) => item.projectId === projectId || appIds.has(item.serviceId) || appIds.has(item.appId));
+    purge(APPLICATIONS, (item) => item.projectId === projectId);
+    Object.keys(SERVICE_META).forEach((serviceId) => { if (appIds.has(serviceId)) delete SERVICE_META[serviceId]; });
+    delete PROJECT_APPROVERS[projectId];
     purge(ALERTS, (item) => item.projectId === projectId);
     purge(REPOS, (item) => item.projectId === projectId);
     repoIds.forEach((repoId) => {
@@ -4804,31 +5046,322 @@ func Next(state State, picked bool) State {
     toast('文档索引任务已提交（演示）。', 'info');
   }
 
+  function appendPipelineEvent(run, type, text) {
+    const time = nowTime();
+    run.events.push({ time, type, text });
+    run.logs += `\n[${time}] ${text}`;
+  }
+
+  function renderPipelineActivity() {
+    if (state.route === '#/pipelines' || state.route.startsWith('#/pipelines/')) renderMain();
+  }
+
+  function schedulePipelineStep(run, delay, callback) {
+    if (state.pipelineTimers[run.id]) clearTimeout(state.pipelineTimers[run.id]);
+    const timer = setTimeout(() => {
+      if (state.pipelineTimers[run.id] !== timer) return;
+      delete state.pipelineTimers[run.id];
+      if (!pipelineRunById(run.id)) return;
+      callback();
+      renderPipelineActivity();
+    }, delay);
+    state.pipelineTimers[run.id] = timer;
+  }
+
+  function setPipelineStage(run, name, status, duration = null) {
+    const stage = run.stages.find((item) => item.name === name);
+    if (!stage) return;
+    stage.status = status;
+    if (duration) stage.duration = duration;
+  }
+
+  function releaseCandidates(release) {
+    if (!release) return [];
+    const serviceIds = [...new Set((release.requirementIds || []).flatMap((requirementId) => {
+      const requirement = requirementById(requirementId);
+      return requirement?.projectId === release.projectId ? (requirement.apps || []) : [];
+    }))];
+    return serviceIds.map((serviceId) => {
+      const service = serviceById(serviceId);
+      const meta = serviceMeta(serviceId);
+      if (!service || !meta || service.projectId !== release.projectId) return null;
+      const verifiedRun = meta.testVerifiedDigest ? PIPELINES.find((run) => run.serviceId === serviceId && run.type === 'test' && run.status === '成功' && run.artifactDigest === meta.testVerifiedDigest && run.testVerification?.status === '有效') : null;
+      const verified = !!verifiedRun;
+      const hasProd = !!service.envs.prod;
+      const changed = !!meta.changedSinceProd;
+      const eligible = changed && verified && hasProd;
+      const reason = !changed ? '无代码变更' : !verified ? '等待 test 验证' : !hasProd ? '未配置 prod 环境' : '';
+      return { serviceId, service, meta, changed, verified, hasProd, eligible, reason, verifiedDigest: meta.testVerifiedDigest, candidateVersion: meta.candidateVersion, commit: verifiedRun?.commit || 'main', previousDigest: service.envs.prod?.digest || null, previousVersion: service.envs.prod?.version || null };
+    }).filter(Boolean);
+  }
+
+  function prodEligibility(serviceId, releaseId, expectedDigest = null) {
+    const service = serviceById(serviceId);
+    const meta = serviceMeta(serviceId);
+    const release = releaseById(releaseId);
+    const reasons = [];
+    if (!service || !meta) return { ok: false, reasons: ['服务不存在或已释放'] };
+    if (!release || release.projectId !== service.projectId) return { ok: false, reasons: ['发布排期不存在或不属于当前项目'] };
+    if (!meta.changedSinceProd) reasons.push('自上次 prod 后无代码变更，无需发布');
+    if (releaseStatus(release) !== '进行中') reasons.push('当前不在发布窗口内');
+    const candidate = releaseCandidates(release).find((item) => item.serviceId === serviceId);
+    if (!candidate) reasons.push('服务不在本次发布候选清单中');
+    else {
+      if (!candidate.changed) reasons.push('自上次 prod 后无代码变更，无需发布');
+      if (!candidate.verified) reasons.push('没有有效的 test 验证');
+      if (!candidate.hasProd) reasons.push('服务未配置 prod 环境');
+    }
+    if (expectedDigest && expectedDigest !== meta.testVerifiedDigest) reasons.push('候选 digest 已变化，需要重新发起与审批');
+    if (PIPELINES.some((run) => run.serviceId === serviceId && run.type === 'prod' && ['部署中', '验证中'].includes(run.status))) reasons.push('该服务已有进行中的 prod 部署');
+    return { ok: reasons.length === 0, reasons, candidate, release };
+  }
+
+  function canDeployTest(projectId) {
+    const project = projectById(projectId);
+    const member = project?.members.find((item) => item.userId === 'u-1');
+    return project?.owner === '张明' || ['Owner', 'Maintainer'].includes(member?.role);
+  }
+
+  function deployTestRun(id) {
+    const run = pipelineRunById(id);
+    if (!run || run.type !== 'test' || run.status !== '等待部署') { toast('当前运行不可部署测试环境。', 'warning'); return; }
+    if (!canDeployTest(run.projectId)) { toast('只有项目 Maintainer 或 Owner 可以部署 test。', 'warning'); return; }
+    if (!run.artifactDigest || !run.signed || !run.sbom || !run.provenance) { toast('制品签名、SBOM 或 provenance 不完整。', 'warning'); return; }
+    if (state.pipelineTimers[run.id] || projectPipelines(run.projectId).some((item) => item.serviceId === run.serviceId && item.type === 'test' && ['部署中', '验证中'].includes(item.status))) { toast('该服务已有进行中的 test 部署。', 'info'); return; }
+    const service = serviceById(run.serviceId);
+    run.previousDigest = service.envs.test?.digest || null;
+    run.previousVersion = service.envs.test?.version || null;
+    run.status = '部署中';
+    setPipelineStage(run, '等待部署', '成功');
+    setPipelineStage(run, '部署 test', '运行中');
+    appendPipelineEvent(run, '部署', '张明手动确认，开始滚动部署 test。');
+    audit('部署测试环境', run.id, '成功', { serviceId: run.serviceId, digest: run.artifactDigest });
+    renderMain();
+    schedulePipelineStep(run, 650, () => {
+      run.status = '验证中';
+      setPipelineStage(run, '部署 test', '成功', '28s');
+      setPipelineStage(run, '验证', '运行中');
+      appendPipelineEvent(run, '验证', '滚动更新完成，开始健康检查、冒烟与 E2E。');
+      schedulePipelineStep(run, 1050, () => {
+        run.status = '成功';
+        run.duration = '3m 42s';
+        ['等待部署', '部署 test', '验证', '登记'].forEach((name) => setPipelineStage(run, name, '成功', name === '验证' ? '42s' : '12s'));
+        run.testVerification = { status: '有效', verifiedAt: '2026-10-24 10:30', expiresAt: '2026-10-31 10:30', smoke: '通过', e2e: '通过' };
+        if (service.envs.test) {
+          service.envs.test.digest = run.artifactDigest;
+          service.envs.test.version = run.candidateVersion;
+          service.envs.test.lastDeploy = `2026-10-24 ${nowTime()}`;
+        }
+        const meta = serviceMeta(run.serviceId);
+        meta.testVerifiedDigest = run.artifactDigest;
+        meta.candidateVersion = run.candidateVersion;
+        PIPELINES.filter((item) => item.serviceId === run.serviceId && item.type === 'test' && item.id !== run.id && item.status === '成功' && item.artifactDigest !== run.artifactDigest).forEach((item) => {
+          item.status = '已被替代';
+          if (item.testVerification) item.testVerification.status = '已被替代';
+        });
+        appendPipelineEvent(run, '完成', '冒烟与 E2E 通过，test 验证已登记，可用于发布候选。');
+        toast(`${run.serviceId} 已部署 test 并验证通过。`, 'success', 'Test 验证有效');
+      });
+    });
+  }
+
+  function approveProdRun(id) {
+    const run = pipelineRunById(id);
+    if (!run || run.type !== 'prod' || run.status !== '等待审批' || !run.approval) { toast('当前运行不在等待审批状态。', 'warning'); return; }
+    if (!(PROJECT_APPROVERS[run.projectId] || []).includes('u-1')) { toast('需要生产审批人角色。', 'warning'); return; }
+    const eligibility = prodEligibility(run.serviceId, run.releaseId, run.artifactDigest);
+    if (!eligibility.ok) { toast(eligibility.reasons.join('；'), 'warning'); return; }
+    run.approval.status = '已批准';
+    run.approval.approver = '张明';
+    run.approval.decidedAt = `2026-10-24 ${nowTime()}`;
+    run.approval.digest = run.artifactDigest;
+    run.approval.releaseId = run.releaseId;
+    run.status = '已批准';
+    setPipelineStage(run, '等待审批', '成功');
+    appendPipelineEvent(run, '审批', `张明以生产审批人角色批准 ${run.artifactDigest}；允许发起人自审。`);
+    audit('审批 Prod 流水线', run.id, '成功', { serviceId: run.serviceId, digest: run.artifactDigest, releaseId: run.releaseId, role: '生产审批人', approver: '张明' });
+    renderMain();
+    toast('审批已通过，可开始滚动发布。', 'success', '生产审批通过');
+  }
+
+  function deployProdRun(id) {
+    const run = pipelineRunById(id);
+    if (!run || run.type !== 'prod' || run.status !== '已批准' || run.approval?.status !== '已批准') { toast('请先完成生产审批。', 'warning'); return; }
+    if (run.approval.digest !== run.artifactDigest || run.approval.releaseId !== run.releaseId) { toast('审批绑定的 digest 或发布排期已变化。', 'warning'); return; }
+    const eligibility = prodEligibility(run.serviceId, run.releaseId, run.artifactDigest);
+    if (!eligibility.ok) { toast(eligibility.reasons.join('；'), 'warning'); return; }
+    run.status = '部署中';
+    setPipelineStage(run, '部署 prod', '运行中');
+    appendPipelineEvent(run, '部署', 'Argo CD 开始滚动同步，maxSurge 25%，maxUnavailable 0。');
+    audit('部署 Prod 流水线', run.id, '成功', { serviceId: run.serviceId, digest: run.artifactDigest, strategy: '滚动更新' });
+    renderMain();
+    schedulePipelineStep(run, 750, () => {
+      run.status = '验证中';
+      setPipelineStage(run, '部署 prod', '成功', '1m 08s');
+      setPipelineStage(run, '验证', '运行中');
+      appendPipelineEvent(run, '验证', 'readiness 已通过，执行冒烟并进入观察窗口。');
+      schedulePipelineStep(run, 1150, () => {
+        const service = serviceById(run.serviceId);
+        const meta = serviceMeta(run.serviceId);
+        run.status = '成功';
+        run.duration = '6m 24s';
+        ['部署 prod', '验证', '观察窗口', '完成'].forEach((name) => setPipelineStage(run, name, '成功', name === '观察窗口' ? '10m' : '32s'));
+        if (service?.envs.prod) {
+          service.envs.prod.version = run.candidateVersion;
+          service.envs.prod.digest = run.artifactDigest;
+          service.envs.prod.lastDeploy = `2026-10-24 ${nowTime()}`;
+        }
+        meta.changedSinceProd = false;
+        meta.candidateVersion = null;
+        appendPipelineEvent(run, '完成', '观察窗口指标正常，服务独立发布成功，其他服务版本不变。');
+        toast(`${run.serviceId} 已完成 prod 滚动发布。`, 'success', '服务发布成功');
+      });
+    });
+  }
+
+  function rollbackPipelineDeployment(id) {
+    const run = pipelineRunById(id);
+    if (!run || run.type !== 'prod' || run.status !== '成功' || !run.previousDigest) { toast('当前运行不可回滚。', 'warning'); return; }
+    const service = serviceById(run.serviceId);
+    if (service?.envs.prod) {
+      service.envs.prod.digest = run.previousDigest;
+      service.envs.prod.version = run.previousVersion;
+      service.envs.prod.lastDeploy = `2026-10-24 ${nowTime()}`;
+    }
+    const meta = serviceMeta(run.serviceId);
+    meta.changedSinceProd = run.previousDigest !== run.artifactDigest;
+    meta.candidateVersion = run.candidateVersion;
+    run.status = '已回滚';
+    setPipelineStage(run, '完成', '已跳过');
+    appendPipelineEvent(run, '回滚', `已恢复上一 prod digest ${run.previousDigest}，数据库不做回滚。`);
+    audit('回滚 Prod 部署', run.id, '成功', { serviceId: run.serviceId, from: run.artifactDigest, to: run.previousDigest });
+    renderMain();
+    toast(`${run.serviceId} 已回滚到 ${run.previousVersion}。`, 'warning', '已回滚');
+  }
+
   function rerunPipeline(id) {
-    const source = PIPELINES.find((item) => item.id === id);
+    const source = pipelineRunById(id);
     if (!source) return;
-    const run = {
+    const run = makePipelineRun({
       ...source,
       id: `RUN-${++state.pipelineSeq}`,
-      status: '运行中',
-      duration: '0m 0s',
-      time: nowTime(),
-      triggeredBy: '张明',
-      stages: source.stages.map((stage, index) => ({ ...stage, status: index === 0 ? '成功' : index === 1 ? '运行中' : '等待', duration: index === 0 ? '6s' : '—' })),
-      logs: `[${nowTime()}] pipeline ${'RUN-' + state.pipelineSeq} rerun from ${source.id}\n[${nowTime()}] checkout ${source.commit}\n[${nowTime()}] build running...`
-    };
+      status: source.type === 'prod' ? '等待审批' : source.type === 'test' ? '构建中' : '运行中',
+      time: nowTime(), duration: '0m 0s', triggeredBy: '张明', triggerType: '人工重跑',
+      agentTaskId: null, failureSummary: null, failureSignature: null, rerunOf: source.id,
+      previewUrl: source.type === 'prod' ? source.previewUrl : null, testVerification: null,
+      artifactDigest: source.type === 'prod' ? source.artifactDigest : null,
+      approval: source.type === 'prod' ? { status: '待审批', requiredRole: '生产审批人', initiator: '张明', approver: null, requestedAt: `2026-10-24 ${nowTime()}`, expiresAt: '2026-10-24 12:30' } : null,
+      stages: pipelineSeedStages(source.type, Object.fromEntries(PIPELINE_STAGE_NAMES[source.type].map((name, index) => [name, index === 0 ? '运行中' : '等待中']))),
+      events: [{ time: nowTime(), type: '重跑', text: `从 ${source.id} 创建新运行，保留原 commit 与 digest。` }],
+      logs: `[${nowTime()}] rerun from ${source.id}`
+    });
     PIPELINES.unshift(run);
     closeOverlay();
-    navigate('#/pipelines');
+    audit('重跑流水线', run.id, '成功', { source: source.id, type: run.type });
+    navigate(`#/pipelines/runs/${run.id}`);
+    toast('已创建新的运行记录。', 'info', '流水线重跑');
+    if (run.type === 'prod') return;
+    schedulePipelineStep(run, 1500, () => {
+      if (run.type === 'mr') {
+        run.status = '成功';
+        run.stages = pipelineSeedStages('mr');
+        run.artifactDigest = source.artifactDigest || `sha256:rerun-${run.id.toLowerCase()}`;
+        run.previewUrl = `https://${String(run.mrId || 'mr').replace('!', 'mr-')}.${run.serviceId}.preview.apps.ai-devops.local`;
+        appendPipelineEvent(run, '完成', 'MR 检查与单服务预览验证通过，等待人工审批合并。');
+      } else {
+        run.status = '等待部署';
+        run.stages = pipelineSeedStages('test', { '等待部署': '等待中', '部署 test': '等待中', '验证': '等待中', '登记': '等待中' });
+        run.artifactDigest = source.artifactDigest || `sha256:rerun-${run.id.toLowerCase()}`;
+        appendPipelineEvent(run, '制品', '自动构建完成，等待手动部署 test。');
+      }
+    });
+  }
+
+  function simulatePipelineFailure(id) {
+    const run = pipelineRunById(id);
+    if (!run || run.type !== 'mr') { toast('当前仅支持演示 MR 流水线失败。', 'warning'); return; }
+    if (run.status !== '失败') {
+      const failedIndex = Math.max(0, run.stages.findIndex((stage) => stage.status === '运行中'));
+      const failedStage = run.stages[failedIndex] || run.stages[0];
+      run.stages.forEach((stage, index) => {
+        if (index < failedIndex) stage.status = '成功';
+        else if (index === failedIndex) stage.status = '失败';
+        else stage.status = '已跳过';
+      });
+      failedStage.duration = '18s';
+      run.status = '失败';
+      run.failureSummary = `${failedStage.name}阶段健康检查超时，预览验证未通过；不会进入合并门禁。`;
+      run.failureSignature = [run.serviceId, run.id, failedStage.name, 'demo-health-timeout'].join(':');
+      appendPipelineEvent(run, '失败', `${failedStage.name}阶段健康检查超时，已触发 Agent 排查。`);
+    }
+    const task = createPipelineRepairTask(run);
     renderMain();
-    toast('流水线已重跑。', 'info', '重跑中');
-    audit('重跑流水线', run.id, '成功', { source: source.id });
-    setTimeout(() => {
-      run.status = '成功';
-      run.duration = '4m 12s';
-      run.stages = run.stages.map((stage) => ({ ...stage, status: '成功', duration: stage.duration === '—' ? '18s' : stage.duration }));
-      if (state.route === '#/pipelines') renderMain();
-    }, 2600);
+    if (task) toast(`${task.id} 已自动创建，正在排查 ${run.id}。`, 'info', 'Agent 流水线修复');
+  }
+
+  function createPipelineRepairTask(run) {
+    if (!run.failureSignature) return null;
+    const active = TASKS.find((task) => task.type === '流水线修复' && task.failureSignature === run.failureSignature && ['排队中', '运行中', '待确认', '待审批'].includes(task.status));
+    if (active) {
+      toast(`相同失败特征已有进行中的修复任务 ${active.id}。`, 'info', '未重复创建');
+      return null;
+    }
+    const meta = serviceMeta(run.serviceId);
+    if (!meta?.autoRepair) {
+      toast('该项目或服务已关闭自动修复，仅保留诊断建议。', 'info');
+      return null;
+    }
+    const previousAttempts = TASKS.filter((task) => task.failureSignature === run.failureSignature).length;
+    if (previousAttempts >= 2) {
+      toast(`${run.failureSignature} 已自动修复 2 次，停止自动触发并升级人工处理。`, 'warning', '停止自动修复');
+      return null;
+    }
+    const failedStage = run.stages.find((stage) => stage.status === '失败')?.name || '未知阶段';
+    const task = {
+      id: `T-${++state.taskSeq}`, title: `流水线修复 · ${run.serviceId} ${failedStage}失败`, agent: 'Coding', type: '流水线修复',
+      projectId: run.projectId, requirementId: null, owner: meta.owner, status: '排队中', progress: 0, started: nowTime(), duration: '0m 0s', tokens: '0', steps: 0, updated: nowTime(),
+      summary: `监测到 ${run.id} 在「${failedStage}」阶段失败：${run.failureSummary} 正在读取日志与最近成功运行，定位根因后会在 MR 源分支提交修复。`,
+      pipelineRunId: run.id, stageName: failedStage, failureSignature: run.failureSignature, attempt: previousAttempts + 1, linkedMrId: run.mrId || null,
+      tools: [{ name: '读取失败阶段日志', status: '排队中', meta: run.id }, { name: '对比最近成功运行', status: '等待中', meta: run.serviceId }, { name: '沙箱复现', status: '等待中', meta: '未开始' }],
+      logs: `[${nowTime()}] pipeline failure event received\n[${nowTime()}] run=${run.id} stage=${failedStage}\n[${nowTime()}] waiting for coding agent`, diff: null
+    };
+    TASKS.unshift(task);
+    run.agentTaskId = task.id;
+    appendPipelineEvent(run, 'Agent', `已自动创建 ${task.id} 流水线修复任务（第 ${task.attempt} 次尝试）。`);
+    audit('自动创建流水线修复任务', task.id, '成功', { pipelineRunId: run.id, serviceId: run.serviceId, stageName: failedStage, failureSignature: run.failureSignature });
+    schedulePipelineStep(run, 900, () => {
+      const current = taskById(task.id);
+      if (!current || !['排队中', '运行中'].includes(current.status)) return;
+      current.status = '运行中';
+      current.progress = 48;
+      current.duration = '1m 06s';
+      current.tokens = '5.8k';
+      current.steps = 5;
+      current.updated = nowTime();
+      current.summary = `根因定位：${failedStage}阶段启动顺序与依赖就绪探针不一致，导致健康检查超时。正在沙箱补充重试与就绪配置。`;
+      current.tools = [{ name: '读取失败阶段日志', status: '成功', meta: run.id }, { name: '对比最近成功运行', status: '成功', meta: '发现启动顺序差异' }, { name: '沙箱复现', status: '运行中', meta: '健康检查超时已复现' }];
+      current.logs += `\n[${nowTime()}] read failure logs\n[${nowTime()}] root cause candidate found\n[${nowTime()}] reproduce in sandbox`;
+      renderPipelineActivity();
+      if (state.route === `#/tasks/${task.id}`) renderMain();
+      schedulePipelineStep(run, 1200, () => {
+      const current = taskById(task.id);
+      if (!current || !['排队中', '运行中'].includes(current.status)) return;
+      current.status = '待确认';
+      current.progress = 100;
+      current.duration = '2m 18s';
+      current.tokens = '9.4k';
+      current.steps = 9;
+      current.updated = nowTime();
+      current.linkedMrId = run.mrId || current.linkedMrId;
+      current.summary = `已定位并修复 ${failedStage}阶段的启动顺序问题，修复提交已推送到 MR 源分支 ${run.mrId || ''} 并触发重跑。Agent 未合并、未部署、未审批。`;
+      current.tools = [{ name: '读取失败阶段日志', status: '成功', meta: run.id }, { name: '沙箱复现', status: '成功', meta: '超时已复现' }, { name: '提交修复', status: '成功', meta: `${run.mrId || '修复分支'} · 重跑已触发` }];
+      current.logs += `\n[${nowTime()}] patch applied\n[${nowTime()}] push source branch ${run.mrId || ''}\n[${nowTime()}] waiting for human review`;
+      audit('流水线修复待确认', task.id, '成功', { pipelineRunId: run.id, linkedMr: run.mrId });
+      renderPipelineActivity();
+      if (state.route === `#/tasks/${task.id}`) renderMain();
+    });
+    });
+    return task;
   }
 
   function resolveAlert(id) {
@@ -4956,7 +5489,8 @@ func Next(state State, picked bool) State {
     PROJECTS.unshift(project);
     ITERATIONS.unshift(iteration);
     addUserToProjectList(ownerUser, name);
-    audit('创建项目', `project:${code}`, '成功', { after: { name, code, owner, iterationId } });
+    PROJECT_APPROVERS[projectId] = ['u-1'];
+    audit('创建项目', `project:${code}`, '成功', { after: { name, code, owner, iterationId, prodApprover: '张明' } });
 
     state.projectId = projectId;
     state.iterationId = iterationId;
@@ -4964,7 +5498,7 @@ func Next(state State, picked bool) State {
     resetRequirementFilters();
     resetDefectFilters();
     resetKnowledgeFilters();
-    state.pipelineFilter = 'all';
+    state.pipelineRunFilter = 'all';
     state.membersPage = 1;
     closeOverlay();
     if (location.hash === '#/projects') render();
@@ -5296,36 +5830,64 @@ func Next(state State, picked bool) State {
 
   function submitPipeline(form) {
     const data = new FormData(form);
-    const appId = String(data.get('appId') || '');
-    const branch = String(data.get('branch') || 'main').trim();
-    const app = appById(appId);
-    if (!app) { toast('请选择应用。', 'warning'); return; }
-    const run = {
-      id: `RUN-${++state.pipelineSeq}`, projectId: app.projectId, appId, branch, commit: 'new',
-      status: '运行中', duration: '0m 0s', triggeredBy: '张明', time: nowTime(),
-      stages: [
-        { name: 'checkout', status: '成功', duration: '6s' }, { name: 'build', status: '运行中', duration: '—' },
-        { name: 'test', status: '等待', duration: '—' }, { name: 'scan', status: '等待', duration: '—' },
-        { name: 'image', status: '等待', duration: '—' }, { name: 'deploy test', status: '等待', duration: '—' },
-        { name: 'smoke', status: '等待', duration: '—' }
-      ],
-      logs: `[${nowTime()}] pipeline created\n[${nowTime()}] checkout ${branch}\n[${nowTime()}] build running...`
-    };
+    const serviceId = String(data.get('serviceId') || '');
+    const service = serviceById(serviceId);
+    const branch = String(data.get('branch') || '').trim();
+    const mrId = String(data.get('mrId') || '').trim();
+    if (!service || service.projectId !== state.projectId) { toast('请选择当前项目的服务。', 'warning'); return; }
+    if (!branch) { toast('请填写源分支。', 'warning'); return; }
+    if (!mrId) { toast('请填写关联 MR。', 'warning'); return; }
+    const sequence = ++state.pipelineSeq;
+    const commit = `c${String(sequence).slice(-4)}a1`;
+    const run = makePipelineRun({
+      id: `RUN-${sequence}`, projectId: service.projectId, serviceId, type: 'mr', branch, commit, mrId,
+      status: '运行中', triggerType: 'MR 提交', time: nowTime(), duration: '0m 0s', candidateVersion: serviceMeta(serviceId)?.candidateVersion,
+      stages: pipelineSeedStages('mr', { '准备': '成功', '静态检查': '运行中', '构建与测试': '等待中', '预览镜像': '等待中', '预览部署': '等待中', '预览验证': '等待中', '报告': '等待中' }),
+      events: [{ time: nowTime(), type: '触发', text: `${mrId} 提交更新，开始 MR 检查。` }]
+    });
     PIPELINES.unshift(run);
-    audit('触发流水线', run.id, '成功', { app: app.name, branch });
     closeOverlay();
-    state.projectId = app.projectId;
-    state.pipelineFilter = 'all';
-    navigate('#/pipelines');
-    renderMain();
-    toast(`${run.id} 已开始运行。`, 'info', '流水线运行中');
-    setTimeout(() => {
-      run.status = '成功';
-      run.duration = '3m 18s';
-      run.stages = run.stages.map((stage) => ({ ...stage, status: '成功', duration: stage.duration === '—' ? '22s' : stage.duration }));
-      run.logs += `\n[${nowTime()}] build completed\n[${nowTime()}] tests passed\n[${nowTime()}] image signed\n[${nowTime()}] deploy test succeeded\n[${nowTime()}] smoke passed`;
-      if (state.route === '#/pipelines') renderMain();
-    }, 2600);
+    audit('触发 MR 流水线', run.id, '成功', { serviceId, branch, mrId });
+    navigate(`#/pipelines/runs/${run.id}`);
+    toast(`${run.id} 已开始 MR 检查。`, 'info', 'MR 流水线运行中');
+    schedulePipelineStep(run, 800, () => {
+      run.status = '预览部署中';
+      ['准备', '静态检查', '构建与测试', '预览镜像'].forEach((name) => setPipelineStage(run, name, '成功'));
+      setPipelineStage(run, '预览部署', '运行中');
+      appendPipelineEvent(run, '预览', '检查与预览镜像构建通过，开始部署单服务预览环境。');
+      schedulePipelineStep(run, 1100, () => {
+        run.status = '成功';
+        run.duration = '2m 56s';
+        run.stages = pipelineSeedStages('mr');
+        run.artifactDigest = `sha256:${commit}e91af`;
+        run.previewUrl = `https://${mrId.replace('!', 'mr-')}.${serviceId}.preview.apps.ai-devops.local`;
+        appendPipelineEvent(run, '完成', '单服务预览验证通过，结果已回写 MR，等待人工审批合并。');
+      });
+    });
+  }
+
+  function submitProdRun(form) {
+    const data = new FormData(form);
+    const serviceId = String(data.get('serviceId') || '');
+    const releaseId = String(data.get('releaseId') || '');
+    const service = serviceById(serviceId);
+    const meta = serviceMeta(serviceId);
+    const eligibility = prodEligibility(serviceId, releaseId, meta?.testVerifiedDigest);
+    if (!eligibility.ok) { toast(eligibility.reasons.join('；'), 'warning'); return; }
+    const candidate = eligibility.candidate;
+    const run = makePipelineRun({
+      id: `RUN-${++state.pipelineSeq}`, projectId: service.projectId, serviceId, type: 'prod', branch: 'main', commit: candidate.commit, status: '等待审批', triggerType: '人工发起', time: nowTime(), duration: '—',
+      releaseId, artifactDigest: candidate.verifiedDigest, candidateVersion: candidate.candidateVersion,
+      previousDigest: candidate.previousDigest, previousVersion: candidate.previousVersion,
+      stages: pipelineSeedStages('prod', { '等待审批': '等待中', '部署 prod': '等待中', '验证': '等待中', '观察窗口': '等待中', '完成': '等待中' }),
+      approval: { status: '待审批', requiredRole: '生产审批人', initiator: '张明', approver: null, requestedAt: `2026-10-24 ${nowTime()}`, expiresAt: '2026-10-24 12:30' },
+      events: [{ time: nowTime(), type: '发起', text: `张明关联 ${releaseId} 发起 prod 晋升。` }, { time: nowTime(), type: '预检', text: '发布窗口、服务候选、test 验证、签名与 digest 校验通过。' }]
+    });
+    PIPELINES.unshift(run);
+    closeOverlay();
+    audit('发起 Prod 流水线', run.id, '成功', { serviceId, releaseId, digest: run.artifactDigest });
+    navigate(`#/pipelines/runs/${run.id}`);
+    toast(`${run.id} 已创建，等待生产审批人审批。`, 'success', 'Prod 流水线已发起');
   }
 
   function submitDocEdit(form) {

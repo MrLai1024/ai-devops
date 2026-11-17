@@ -216,7 +216,7 @@ try {
   await evaluate(`document.querySelector('.release-manage tbody tr[data-id="REL-104"]').click()`);
   await waitDom(`!!document.querySelector('.overlay.open .drawer')`);
   const releaseDetail = await evaluate(`(() => { const root = document.querySelector('.overlay.open .drawer'); return { title: root.querySelector('.drawer-title')?.textContent || '', text: root.innerText }; })()`);
-  check('release detail shows window and requirements', releaseDetail.title.includes('v2.4 晚间发布') && releaseDetail.text.includes('2026-10-24 20:00 ~ 2026-10-24 23:00') && releaseDetail.text.includes('RQ-116') && releaseDetail.text.includes('RQ-117') && releaseDetail.text.includes('发布管理仅用于排期') && !releaseDetail.text.includes('批次发布'), JSON.stringify(releaseDetail).slice(0, 240));
+  check('release detail shows window and requirements', releaseDetail.title.includes('v2.4 晚间发布') && releaseDetail.text.includes('2026-10-24 20:00 ~ 2026-10-24 23:00') && releaseDetail.text.includes('RQ-116') && releaseDetail.text.includes('RQ-117') && releaseDetail.text.includes('发布排期提供时间窗口与候选服务') && releaseDetail.text.includes('各服务独立审批') && !releaseDetail.text.includes('批次发布'), JSON.stringify(releaseDetail).slice(0, 240));
   await sleep(250);
   await send('Page.captureScreenshot', { format: 'png' }).then((shot) => writeFileSync('d:/Code/AI/ai-devops/.tmp-e2e/release-detail.png', Buffer.from(shot.data, 'base64')));
   await evaluate(`document.querySelector('[data-action="close-overlay"]').click()`);
