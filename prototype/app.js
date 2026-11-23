@@ -867,11 +867,11 @@
   };
 
   function pipelineSeedStages(type, overrides = {}) {
-    return PIPELINE_STAGE_NAMES[type].map((name, index) => ({
-      name,
-      status: overrides[name] || '成功',
-      duration: overrides[name] && overrides[name] !== '成功' ? '—' : `${8 + index * 4}s`
-    }));
+    return PIPELINE_STAGE_NAMES[type].map((name, index) => {
+      const status = overrides[name] || '成功';
+      const duration = status === '成功' ? `${8 + index * 4}s` : status === '运行中' ? `${Math.max(5, index * 7 + 5)}s` : '—';
+      return { name, status, duration };
+    });
   }
 
   function makePipelineRun(run) {
@@ -5190,6 +5190,7 @@ func Next(state State, picked bool) State {
     if (!stage) return;
     stage.status = status;
     if (duration) stage.duration = duration;
+    else if (status === '运行中' && (!stage.duration || stage.duration === '—')) stage.duration = '0m 05s';
   }
 
   function releaseCandidates(release) {
