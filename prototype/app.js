@@ -1500,6 +1500,7 @@ func Next(state State, picked bool) State {
     taskAutoScroll: true,
     pendingCapId: null,
     pendingAppId: null,
+    overlayReturnFocus: null,
     toastSeq: 0,
     auditSeq: 1100,
     commentSeq: 203,
@@ -3161,6 +3162,61 @@ func Next(state State, picked bool) State {
     return common.join('\n');
   }
 
+  function pipelineStepState(stage) {
+    if (stage.status === '成功') return 'success';
+    if (stage.status === '失败') return 'failed';
+    if (stage.status === '运行中') return 'running';
+    if (stage.status === '已跳过' || stage.status === '已取消') return 'muted';
+    return 'pending';
+  }
+
+  function pipelineStepStatus(stage) {
+    if (stage.status === '等待中') return '待运行';
+    return stage.status;
+  }
+
+  function formatStageDuration(stage) {
+    if (stage.status === '等待中') return '—';
+    if (stage.status === '已跳过' || stage.status === '已取消') return '未执行';
+    if (!stage.duration || stage.duration === '—') return stage.status === '运行中' ? '0分00秒' : '—';
+    const match = String(stage.duration).match(/(?:(\d+)m)?\s*(\d+)s/);
+    if (match) {
+      const minutes = Number(match[1] || 0);
+      const seconds = Number(match[2] || 0);
+      return `${minutes}分${String(seconds).padStart(2, '0')}秒`;
+    }
+    return stage.duration;
+  }
+
+  function pipelineStepper(run) {
+    return `<div class="pipeline-stepper" role="list" aria-label="流水线阶段">${run.stages.map((stage, index) => {
+      const state = pipelineStepState(stage);
+      const status = pipelineStepStatus(stage);
+      const duration = formatStageDuration(stage);
+      const nodeIcon = stage.status === '成功' ? icon('check', 13) : stage.status === '失败' ? icon('alert', 13) : stage.status === '运行中' ? icon('refresh', 13) : String(index + 1);
+      return `<div class="pipeline-step ${state}" role="listitem">
+        <button class="pipeline-step-button" type="button" data-action="open-stage-log" data-run="${run.id}" data-index="${index}" aria-label="${esc(stage.name)}，${esc(status)}，${esc(duration)}，查看运行日志">
+          <span class="pipeline-step-node">${nodeIcon}</span>
+          <span class="pipeline-step-name">${esc(stage.name)}</span>
+          <span class="pipeline-step-status">${esc(status)}</span>
+          <span class="pipeline-step-duration">${esc(duration)}</span>
+        </button>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function openStageLogPanel(runId, index) {
+    const run = pipelineRunById(runId);
+    const stage = run?.stages[index];
+    if (!run || !stage) return;
+    openPanel({
+      title: `${esc(stage.name)} · ${pipelineStepStatus(stage)}`,
+      sub: `${run.id} · ${run.serviceId} · ${formatStageDuration(stage)}`,
+      body: `<div class="pipeline-stage-log-meta">${pipelineStatusPill(run.status)}<span class="tag">${esc(PIPELINE_TYPE_LABEL[run.type])}</span><span class="tag">第 ${index + 1} 个节点</span><span class="tag">${esc(formatStageDuration(stage))}</span></div><pre class="log-block pipeline-stage-log-modal">${esc(pipelineStageLog(run, stage, index))}</pre>`,
+      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`
+    });
+  }
+
   function renderPipelineRunDetail(runId) {
     const run = pipelineRunById(runId);
     if (!run) return renderPipelineNotFound();
@@ -3193,7 +3249,7 @@ func Next(state State, picked bool) State {
       ${run.failureSummary ? `<div class="pipeline-failure-banner">${icon('alert', 17)}<div><b>失败摘要</b><p>${esc(run.failureSummary)}</p></div></div>` : ''}
       <div class="pipeline-detail-grid">
         <div class="pipeline-detail-main">
-          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态、耗时，并可展开查看日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body"><div class="pipeline-stage-timeline">${run.stages.map((stage, index) => `<div class="pipeline-stage-row ${stage.status === '失败' ? 'failed' : stage.status === '运行中' ? 'running' : ''}"><span class="pipeline-stage-index">${stage.status === '成功' ? icon('check', 12) : index + 1}</span><div class="pipeline-stage-copy"><b>${esc(stage.name)}</b><small>${stage.status === '失败' ? esc(run.failureSummary || '阶段执行失败') : stage.status === '运行中' ? '阶段执行中' : stage.status === '等待中' ? '等待前置阶段与门禁' : '阶段执行记录已归档'}</small></div><span class="pipeline-stage-state ${stage.status === '成功' ? 'success' : stage.status === '失败' ? 'danger' : stage.status === '运行中' ? 'info' : stage.status === '已跳过' || stage.status === '已取消' ? 'neutral' : 'warning'}">${esc(stage.status)}</span><span class="pipeline-stage-duration">${esc(stage.duration)}</span><details class="pipeline-stage-log-details"><summary>查看节点日志</summary><pre>${esc(pipelineStageLog(run, stage, index))}</pre></details></div>`).join('')}</div></div></section>
+          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态、耗时，并可展开查看日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body">${pipelineStepper(run)}</div></section>
           <section class="card"><div class="card-head"><div><div class="card-title">事件与审计轨迹</div><div class="card-sub">运行、部署、审批和 Agent 触发按时间记录</div></div></div><div class="card-body"><div class="pipeline-event-list">${run.events.map((event) => `<div class="pipeline-event-row"><time>${esc(event.time)}</time><span class="tag">${esc(event.type)}</span><p>${esc(event.text)}</p></div>`).join('')}</div></div></section>
         </div>
         <aside class="pipeline-detail-side">
@@ -3616,6 +3672,7 @@ func Next(state State, picked bool) State {
   /* ---------------- overlays / toast ---------------- */
   function openPanel({ title, sub = '', body = '', footer = '', variant = 'drawer', wide = false, extraWide = false, headerActions = '' }) {
     const overlay = $('#overlay');
+    if (!overlay.classList.contains('open')) state.overlayReturnFocus = document.activeElement;
     overlay.innerHTML = `
       <div class="overlay-backdrop" data-action="close-overlay"></div>
       <aside class="drawer ${variant === 'modal' ? 'modal' : ''} ${wide ? 'wide' : ''} ${extraWide ? 'extra-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -3626,14 +3683,20 @@ func Next(state State, picked bool) State {
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden', 'false');
     document.body.classList.add('no-scroll');
+    setTimeout(() => {
+      if (overlay.classList.contains('open') && !overlay.contains(document.activeElement)) overlay.querySelector('.drawer-close')?.focus();
+    }, 0);
   }
 
   function closeOverlay() {
     const overlay = $('#overlay');
+    const opener = state.overlayReturnFocus;
+    state.overlayReturnFocus = null;
     overlay.classList.remove('open');
     overlay.innerHTML = '';
     overlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
+    if (opener?.isConnected) opener.focus();
     const guardPending = !!(state.pendingDocRoute || state.pendingProjectSwitch);
     state.pendingDocRoute = null;
     state.pendingProjectSwitch = null;
@@ -4665,6 +4728,7 @@ func Next(state State, picked bool) State {
         if (action === 'deploy-prod-run') { deployProdRun(id); return; }
         if (action === 'rollback-pipeline') { rollbackPipelineDeployment(id); return; }
         if (action === 'simulate-pipeline-failure') { simulatePipelineFailure(id); return; }
+        if (action === 'open-stage-log') { openStageLogPanel(target.dataset.run, Number(target.dataset.index)); return; }
         if (action === 'env-switch') { state.env = target.dataset.env; renderMain(); return; }
         if (action === 'open-app') { openAppDrawer(id); return; }
         if (action === 'open-url') { const app = appById(id); if (app) toast(app.envs[state.env]?.url || '演示地址', 'info', '统一域名'); return; }
@@ -4797,6 +4861,18 @@ func Next(state State, picked bool) State {
         if (ctrl && !event.shiftKey && key === 'z') { event.preventDefault(); undoDocEdit(); return; }
         if (ctrl && event.shiftKey && key === 'z') { event.preventDefault(); redoDocEdit(); return; }
         if (ctrl && key === 'y') { event.preventDefault(); redoDocEdit(); return; }
+      }
+      if (event.key === 'Tab') {
+        const overlay = $('#overlay');
+        if (overlay.classList.contains('open')) {
+          const focusable = Array.from(overlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null);
+          if (focusable.length) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+          }
+        }
       }
       if (event.key === 'Escape') {
         if ($('#overlay').classList.contains('open')) { closeOverlay(); return; }

@@ -84,9 +84,21 @@ try {
   await waitDom(`!!document.querySelector('.pipeline-run-detail')`);
   const mrDetailText = await evaluate(`document.querySelector('.pipeline-run-detail')?.innerText || ''`);
   check('MR detail stops at checks and human merge gate', mrDetailText.includes('!128') && mrDetailText.includes('人工审核') && mrDetailText.includes('集成分支') && mrDetailText.includes('代码检查') && mrDetailText.includes('安全扫描') && mrDetailText.includes('覆盖率') && mrDetailText.includes('70%') && !mrDetailText.includes('预览') && !mrDetailText.includes('SBOM') && !mrDetailText.includes('镜像签名'), mrDetailText.slice(0, 240));
-  check('every pipeline stage exposes its own run log', (await evaluate(`(() => { const rows = Array.from(document.querySelectorAll('.pipeline-stage-row')); return rows.length === 5 && rows.every((row) => { const pre = row.querySelector('.pipeline-stage-log-details pre'); return !!pre && pre.textContent.trim().length > 0; }); })()`)) === true);
-  await sleep(250);
+  check('stepper shows every node duration and status', (await evaluate(`(() => { const steps = Array.from(document.querySelectorAll('.pipeline-step')); return steps.length === 5 && steps.every((step) => /\\d+分\\d+秒/.test(step.querySelector('.pipeline-step-duration')?.textContent || '') && (step.querySelector('.pipeline-step-status')?.textContent || '').length > 0); })()`)) === true);
+  await evaluate(`(() => { const button = document.querySelector('.pipeline-step-button'); button.focus(); button.click(); return true; })()`);
+  await waitDom(`!!document.querySelector('.overlay.open .pipeline-stage-log-modal') && document.querySelector('.overlay.open .drawer')?.contains(document.activeElement)`);
+  const stepLogModal = await evaluate(`(() => { const drawer = document.querySelector('.overlay.open .drawer'); return { title: drawer.querySelector('.drawer-title')?.textContent || '', log: drawer.querySelector('.pipeline-stage-log-modal')?.textContent || '', focusInside: drawer.contains(document.activeElement) }; })()`);
+  check('clicking a step opens its run log in a focused modal', stepLogModal.title.includes('准备') && stepLogModal.log.includes('准备') && stepLogModal.log.includes('checkout') && stepLogModal.focusInside, JSON.stringify(stepLogModal).slice(0, 180));
+  await evaluate(`document.querySelector('.overlay.open [data-action="close-overlay"]').click()`);
+  await sleep(120);
+  check('closing the log modal returns focus to the step', (await evaluate(`document.activeElement?.getAttribute('data-action') === 'open-stage-log'`)) === true);
+  await sleep(150);
   await send('Page.captureScreenshot', { format: 'png' }).then((shot) => writeFileSync('d:/Code/AI/ai-devops/.tmp-e2e/pipeline-run-mr.png', Buffer.from(shot.data, 'base64')));
+
+  await evaluate(`location.hash = '#/pipelines/runs/RUN-9902'`);
+  await waitDom(`!!document.querySelector('.pipeline-stepper')`);
+  const stepperStates = await evaluate(`(() => { const running = document.querySelector('.pipeline-step.running .pipeline-step-node'); const done = document.querySelector('.pipeline-step.success .pipeline-step-node'); const pending = document.querySelector('.pipeline-step.pending .pipeline-step-node'); return { done: document.querySelectorAll('.pipeline-step.success').length, running: document.querySelectorAll('.pipeline-step.running').length, pending: document.querySelectorAll('.pipeline-step.pending').length, animation: running ? getComputedStyle(running).animationName : 'none', doneBg: done ? getComputedStyle(done).backgroundColor : '', runningBg: running ? getComputedStyle(running).backgroundColor : '', pendingBg: pending ? getComputedStyle(pending).backgroundColor : '' }; })()`);
+  check('stepper uses green done, blue animated running and gray pending states', stepperStates.done === 2 && stepperStates.running === 1 && stepperStates.pending === 2 && stepperStates.animation !== 'none' && stepperStates.doneBg === 'rgb(220, 252, 231)' && stepperStates.runningBg === 'rgb(224, 242, 254)' && stepperStates.pendingBg === 'rgb(248, 250, 252)', JSON.stringify(stepperStates));
 
   await evaluate(`location.hash = '#/pipelines/runs/RUN-9931'`);
   await waitDom(`document.querySelector('.pipeline-run-detail')?.innerText.includes('RUN-9931')`);
