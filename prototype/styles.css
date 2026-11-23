@@ -1066,7 +1066,7 @@ tr.row-click { cursor: pointer; }
   border: 1px solid #dbeafe;
   border-radius: 18px;
   transform: translate(-50%, -50%);
-  animation: popIn .2s ease;
+  animation: modalPopIn .2s ease;
 }
 .drawer.wide { width: 680px; }
 .drawer.extra-wide { width: 900px; }
@@ -1431,6 +1431,7 @@ tr.row-click { cursor: pointer; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideIn { from { transform: translateX(26px); opacity: .4; } to { transform: translateX(0); opacity: 1; } }
 @keyframes popIn { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes modalPopIn { from { opacity: 0; transform: translate(-50%, -50%) translateY(6px) scale(.985); } to { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1); } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 

@@ -87,8 +87,10 @@ try {
   check('stepper shows every node duration and status', (await evaluate(`(() => { const steps = Array.from(document.querySelectorAll('.pipeline-step')); return steps.length === 5 && steps.every((step) => /\\d+分\\d+秒/.test(step.querySelector('.pipeline-step-duration')?.textContent || '') && (step.querySelector('.pipeline-step-status')?.textContent || '').length > 0); })()`)) === true);
   await evaluate(`(() => { const button = document.querySelector('.pipeline-step-button'); button.focus(); button.click(); return true; })()`);
   await waitDom(`!!document.querySelector('.overlay.open .pipeline-stage-log-modal') && document.querySelector('.overlay.open .drawer')?.contains(document.activeElement)`);
-  const stepLogModal = await evaluate(`(() => { const drawer = document.querySelector('.overlay.open .drawer'); return { title: drawer.querySelector('.drawer-title')?.textContent || '', log: drawer.querySelector('.pipeline-stage-log-modal')?.textContent || '', focusInside: drawer.contains(document.activeElement) }; })()`);
-  check('clicking a step opens its run log in a focused modal', stepLogModal.title.includes('准备') && stepLogModal.log.includes('准备') && stepLogModal.log.includes('checkout') && stepLogModal.focusInside, JSON.stringify(stepLogModal).slice(0, 180));
+  const stepLogModal = await evaluate(`(() => { const drawer = document.querySelector('.overlay.open .drawer'); return { title: drawer.querySelector('.drawer-title')?.textContent || '', log: drawer.querySelector('.pipeline-stage-log-modal')?.textContent || '', focusInside: drawer.contains(document.activeElement), isModal: drawer.classList.contains('modal') }; })()`);
+  await sleep(250);
+  await send('Page.captureScreenshot', { format: 'png' }).then((shot) => writeFileSync('d:/Code/AI/ai-devops/.tmp-e2e/pipeline-stage-log-modal.png', Buffer.from(shot.data, 'base64')));
+  check('clicking a step opens its run log in a focused modal', stepLogModal.title.includes('准备') && stepLogModal.log.includes('准备') && stepLogModal.log.includes('checkout') && stepLogModal.focusInside && stepLogModal.isModal, JSON.stringify(stepLogModal).slice(0, 180));
   await evaluate(`document.querySelector('.overlay.open [data-action="close-overlay"]').click()`);
   await sleep(120);
   check('closing the log modal returns focus to the step', (await evaluate(`document.activeElement?.getAttribute('data-action') === 'open-stage-log'`)) === true);

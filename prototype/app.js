@@ -3213,7 +3213,9 @@ func Next(state State, picked bool) State {
       title: `${esc(stage.name)} · ${pipelineStepStatus(stage)}`,
       sub: `${run.id} · ${run.serviceId} · ${formatStageDuration(stage)}`,
       body: `<div class="pipeline-stage-log-meta">${pipelineStatusPill(run.status)}<span class="tag">${esc(PIPELINE_TYPE_LABEL[run.type])}</span><span class="tag">第 ${index + 1} 个节点</span><span class="tag">${esc(formatStageDuration(stage))}</span></div><pre class="log-block pipeline-stage-log-modal">${esc(pipelineStageLog(run, stage, index))}</pre>`,
-      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`
+      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`,
+      variant: 'modal',
+      wide: true
     });
   }
 
