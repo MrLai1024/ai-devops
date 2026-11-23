@@ -82,13 +82,15 @@ try {
 
   await evaluate(`location.hash = '#/pipelines/runs/RUN-9901'`);
   await waitDom(`!!document.querySelector('.pipeline-run-detail')`);
-  check('MR detail shows preview and human merge gate', (await evaluate(`(() => { const text = document.querySelector('.pipeline-run-detail')?.innerText || ''; return text.includes('https://mr-128.order-api.preview.apps.ai-devops.local') && text.includes('!128') && text.includes('人工审批合并') && text.includes('预览验证'); })()`)) === true);
+  const mrDetailText = await evaluate(`document.querySelector('.pipeline-run-detail')?.innerText || ''`);
+  check('MR detail stops at checks and human merge gate', mrDetailText.includes('!128') && mrDetailText.includes('人工审核') && mrDetailText.includes('集成分支') && mrDetailText.includes('代码检查') && mrDetailText.includes('安全扫描') && mrDetailText.includes('覆盖率') && mrDetailText.includes('70%') && !mrDetailText.includes('预览') && !mrDetailText.includes('SBOM') && !mrDetailText.includes('镜像签名'), mrDetailText.slice(0, 240));
+  check('every pipeline stage exposes its own run log', (await evaluate(`(() => { const rows = Array.from(document.querySelectorAll('.pipeline-stage-row')); return rows.length === 5 && rows.every((row) => { const pre = row.querySelector('.pipeline-stage-log-details pre'); return !!pre && pre.textContent.trim().length > 0; }); })()`)) === true);
   await sleep(250);
   await send('Page.captureScreenshot', { format: 'png' }).then((shot) => writeFileSync('d:/Code/AI/ai-devops/.tmp-e2e/pipeline-run-mr.png', Buffer.from(shot.data, 'base64')));
 
   await evaluate(`location.hash = '#/pipelines/runs/RUN-9931'`);
   await waitDom(`document.querySelector('.pipeline-run-detail')?.innerText.includes('RUN-9931')`);
-  check('prod detail shows digest release and approver role', (await evaluate(`(() => { const text = document.querySelector('.pipeline-run-detail')?.innerText || ''; return text.includes('sha256:3c1d7f9a2b08') && text.includes('REL-101') && text.includes('生产审批人') && text.includes('发起人具备该角色时可自审'); })()`)) === true);
+  check('prod detail shows digest release and approver role', (await evaluate(`(() => { const text = document.querySelector('.pipeline-run-detail')?.innerText || ''; return text.includes('sha256:3c1d7f9a2b08') && text.includes('REL-101') && text.includes('生产审批人') && text.includes('发起人具备该角色时可自审') && !text.includes('SBOM') && !text.includes('provenance'); })()`)) === true);
   await sleep(250);
   await send('Page.captureScreenshot', { format: 'png' }).then((shot) => writeFileSync('d:/Code/AI/ai-devops/.tmp-e2e/pipeline-run-prod.png', Buffer.from(shot.data, 'base64')));
   check('unapproved prod has no deploy action', (await evaluate(`!document.querySelector('[data-action="deploy-prod-run"]') && !!document.querySelector('[data-action="approve-prod-run"]')`)) === true);
@@ -164,7 +166,7 @@ try {
   await evaluate(`document.querySelector('.pipeline-agent-task [data-action="open-task-page"]').click()`);
   await waitDom(`location.hash === '#/tasks/${repairTaskId}' && !!document.querySelector('.task-page-title')`);
   const repairTask = await evaluate(`(() => { const page = document.querySelector('.task-page'); return { title: page.querySelector('.task-page-title')?.innerText || '', text: page.innerText, type: page.querySelector('.task-type')?.innerText || '' }; })()`);
-  check('repair task carries pipeline scope and safe permissions', repairTask.type.includes('流水线修复') && repairTask.text.includes('RUN-9902') && repairTask.text.includes('预览镜像') && repairTask.text.includes('无 prod 凭据'), repairTask.title);
+  check('repair task carries pipeline scope and safe permissions', repairTask.type.includes('流水线修复') && repairTask.text.includes('RUN-9902') && repairTask.text.includes('构建与测试') && repairTask.text.includes('无 prod 凭据') && repairTask.text.includes('不限 token') && repairTask.text.includes('15 分钟'), repairTask.title);
   check('repair task links back to the failed pipeline run', (await evaluate(`!!document.querySelector('[data-action="open-pipeline-run"][data-id="RUN-9902"]')`)) === true);
 
   await evaluate(`location.hash = '#/requirements'`);

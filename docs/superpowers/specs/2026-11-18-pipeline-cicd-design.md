@@ -1,8 +1,10 @@
 # 流水线模块与 CI/CD 业务设计方案
 
+> **已被取代：本文件的企业级设计不再作为实现基线。个人项目精简方案见 [流水线模块精简设计基线](2026-11-24-pipeline-lean-design.md)。**
+>
 > 版本：v0.1
 > 日期：2026-11-18
-> 状态：已确认（纯静态原型已实现；真实 CICD 待实现）
+> 状态：已被精简基线取代
 > 范围：项目 → 应用 → 服务的 CI/CD 业务设计；MR / Test / Prod 三类流水线；发布排期联动；Agent 监控与失败自动修复
 > 关联：[AI DevOps 平台总体设计方案](2026-10-23-ai-devops-platform-design.md)、[平台需求规格](2026-10-23-ai-devops-platform-requirements.md)、[发布管理设计方案](2026-11-02-release-management-design.md)
 
