@@ -321,11 +321,11 @@
 
   function toneFor(status) {
     const s = String(status);
-    if (['成功', '健康', '活跃', '发布', '已发布', '已完成', '已处理', '已启用', '低', 'SUCCEEDED', 'APPROVED', 'RELEASED', '待发布', '已批准', '进行中'].includes(s)) return 'success';
+    if (['成功', '健康', '活跃', '发布', '已发布', '已完成', '已处理', '已启用', '低', 'SUCCEEDED', 'APPROVED', 'RELEASED', '待发布', '已批准', '已合并', '进行中'].includes(s)) return 'success';
     if (['失败', '已取消', '已中止', '已回滚', '高', '严重', 'FAILED', 'ROLLED_BACK', 'PARTIALLY_ROLLED_BACK'].includes(s)) return 'danger';
-    if (['待确认', '待审批', '排队中', '部分失败', '已延期', '测试', '中', '警告', 'PARTIALLY_FAILED', 'PENDING_APPROVAL', 'BLOCKED', '待修改'].includes(s)) return 'warning';
-    if (['分析', '开发', '开发中', '方案中', '运行中', '发布中', 'RELEASING', 'DEPLOYING', 'PENDING', '待分析', '未开始'].includes(s)) return 'info';
-    if (['设计', '规划中', '已暂停'].includes(s)) return 'purple';
+    if (['待确认', '待审批', '等待审批', '等待部署', '排队中', '部分失败', '已延期', '测试', '中', '警告', 'PARTIALLY_FAILED', 'PENDING_APPROVAL', 'BLOCKED', '待修改'].includes(s)) return 'warning';
+    if (['分析', '开发', '开发中', '方案中', '运行中', '发布中', '部署中', '验证中', '构建中', '扫描中', '镜像构建中', '预检中', 'RELEASING', 'DEPLOYING', 'PENDING', '待分析', '未开始'].includes(s)) return 'info';
+    if (['设计'].includes(s)) return 'teal';
     return 'neutral';
   }
   const STATUS_LABEL = {
@@ -357,8 +357,8 @@
   function emptyTable(message) {
     return `<div class="empty-table">${esc(message)}</div>`;
   }
-  function avatar(name, color = '#2563eb', small = false) {
-    return `<span class="${small ? 'avatar-sm' : 'avatar'}" style="background:linear-gradient(135deg,${color},#06b6d4)">${esc(name.slice(0, 1))}</span>`;
+  function avatar(name, color = '#175cd3', small = false) {
+    return `<span class="${small ? 'avatar-sm' : 'avatar'}" style="background:${color};color:#fff">${esc(name.slice(0, 1))}</span>`;
   }
   function pageHead(title, sub, actions = '') {
     return `<div class="page-head">
@@ -392,7 +392,7 @@
       </div>`).join('')}</div>`;
   }
   let chartSeq = 0;
-  function lineChart(values, labels, color = '#2563eb') {
+  function lineChart(values, labels, color = '#175cd3') {
     const w = 640;
     const h = 190;
     const padX = 30;
@@ -413,14 +413,14 @@
       <path d="${area}" fill="url(#${gid})"></path>
       <path d="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
       ${points.map((point) => `<circle cx="${point[0]}" cy="${point[1]}" r="3.5" fill="#fff" stroke="${color}" stroke-width="2"></circle>`).join('')}
-      ${labels.map((label, index) => `<text x="${points[index][0]}" y="${h - 7}" text-anchor="middle" font-size="10" fill="#94a3b8">${esc(label)}</text>`).join('')}
+      ${labels.map((label, index) => `<text x="${points[index][0]}" y="${h - 7}" text-anchor="middle" font-size="10" fill="#6b7688">${esc(label)}</text>`).join('')}
     </svg>`;
   }
 
   /* ---------------- static data ---------------- */
   const PROJECTS = [
     {
-      id: 'p-order', name: '订单中心', code: 'ORDER', owner: '张明', status: '活跃', iterationId: 'it-24', health: 98, color: '#2563eb', desc: '订单履约、异常单处理与履约看板', createdAt: '2026-03-12',
+      id: 'p-order', name: '订单中心', code: 'ORDER', owner: '张明', status: '活跃', iterationId: 'it-24', health: 98, color: '#175cd3', desc: '订单履约、异常单处理与履约看板', createdAt: '2026-03-12',
       members: [
         { userId: 'u-1', role: 'Owner', joinedAt: '2026-03-12' },
         { userId: 'u-2', role: 'Maintainer', joinedAt: '2026-04-02' },
@@ -432,14 +432,14 @@
       ]
     },
     {
-      id: 'p-customer', name: '客户运营', code: 'CRM', owner: '李娜', status: '活跃', iterationId: 'it-23', health: 96, color: '#06b6d4', desc: '客户分层、标签运营与客户门户', createdAt: '2026-04-02',
+      id: 'p-customer', name: '客户运营', code: 'CRM', owner: '李娜', status: '活跃', iterationId: 'it-23', health: 96, color: '#0e9384', desc: '客户分层、标签运营与客户门户', createdAt: '2026-04-02',
       members: [
         { userId: 'u-2', role: 'Owner', joinedAt: '2026-04-02' },
         { userId: 'u-5', role: 'Auditor', joinedAt: '2026-04-15' }
       ]
     },
     {
-      id: 'p-support', name: '智能客服', code: 'SUPPORT', owner: '王磊', status: '规划中', iterationId: 'it-25', health: 92, color: '#8b5cf6', desc: '客服知识库、智能问答与工单辅助', createdAt: '2026-09-18',
+      id: 'p-support', name: '智能客服', code: 'SUPPORT', owner: '王磊', status: '规划中', iterationId: 'it-25', health: 92, color: '#4e5ba6', desc: '客服知识库、智能问答与工单辅助', createdAt: '2026-09-18',
       members: [
         { userId: 'u-3', role: 'Owner', joinedAt: '2026-09-18' }
       ]
@@ -537,6 +537,7 @@
     {
       id: 'T-902', title: '流水线修复 · order-worker 错误率异常', agent: 'Coding', type: '流水线修复', projectId: 'p-order', requirementId: 'RQ-111', status: '待确认', progress: 100, started: '09:35', duration: '3m 42s', tokens: '11.2k', steps: 10, updated: '09:39', owner: '陈晨',
       summary: 'RUN-9932 观察窗口错误率超过阈值，prod 已先自动回滚。已生成修复 MR !132，Agent 未修改 prod 或直接推送 main。',
+      previewHead: 'c9a4f02', previewApp: 'order-worker', previewTitle: 'Order Worker 运行健康',
       pipelineRunId: 'RUN-9932', stageName: '观察窗口', failureSignature: 'order-worker:RUN-9932:观察窗口:error-rate', attempt: 1, linkedMrId: '!132',
       tools: [{ name: '读取部署指标', status: '成功', meta: '错误率 6.8%' }, { name: '定位异常提交', status: '成功', meta: 'c9a4f02' }, { name: '创建修复 MR', status: '成功', meta: '!132 · 等待人工审批' }],
       logs: '[09:35:02] prod rollback confirmed\n[09:36:10] inspect worker error logs\n[09:38:22] create fix branch\n[09:39:02] open MR !132', diff: null
@@ -567,6 +568,7 @@
     {
       id: 'T-203', title: '需求开发 · 订单状态机可视化', agent: 'Coding', type: '需求开发', projectId: 'p-order', requirementId: 'RQ-111', status: '待审批', progress: 100, started: '09:40', duration: '18m 06s', tokens: '42.1k', steps: 36, updated: '09:58',
       summary: '已完成 4 个文件修改，单测 24/24 通过，等待人工审批 MR。',
+      previewHead: '7c2e1ab', previewApp: 'order-web', previewTitle: '订单状态机可视化',
       tools: [
         { name: '读取仓库', status: '成功', meta: 'order-web' },
         { name: '修改文件', status: '成功', meta: '4 个文件' },
@@ -1031,17 +1033,18 @@
   ];
 
   const USERS = [
-    { id: 'u-1', name: '张明', username: 'zhangming', role: '项目 Owner', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '10:21', color: '#2563eb', email: 'zhangming@example.com' },
-    { id: 'u-2', name: '李娜', username: 'lina', role: '项目 Owner', projects: ['订单中心', '客户运营'], mfa: '已启用', status: '活跃', lastLogin: '09:48', color: '#06b6d4', email: 'lina@example.com' },
-    { id: 'u-3', name: '王磊', username: 'wanglei', role: '项目 Maintainer', projects: ['智能客服'], mfa: '已启用', status: '活跃', lastLogin: '10:05', color: '#8b5cf6', email: 'wanglei@example.com' },
-    { id: 'u-4', name: '陈晨', username: 'chenchen', role: 'Developer', projects: ['订单中心'], mfa: '未启用', status: '活跃', lastLogin: '09:32', color: '#0ea5e9', email: 'chenchen@example.com' },
-    { id: 'u-5', name: '赵敏', username: 'zhaomin', role: '审计员', projects: ['全部项目'], mfa: '已启用', status: '活跃', lastLogin: '08:55', color: '#14b8a6', email: 'zhaomin@example.com' },
-    { id: 'u-6', name: '刘洋', username: 'liuyang', role: '平台管理员', projects: ['平台'], mfa: '已启用', status: '活跃', lastLogin: '10:10', color: '#f59e0b', email: 'liuyang@example.com' },
-    { id: 'u-7', name: '孙悦', username: 'sunyue', role: 'Developer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '09:20', color: '#f43f5e', email: 'sunyue@example.com' },
-    { id: 'u-8', name: '周航', username: 'zhouhang', role: 'Developer', projects: ['订单中心'], mfa: '未启用', status: '活跃', lastLogin: '09:05', color: '#22c55e', email: 'zhouhang@example.com' },
-    { id: 'u-9', name: '吴桐', username: 'wutong', role: '项目 Maintainer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '08:42', color: '#a855f7', email: 'wutong@example.com' },
-    { id: 'u-10', name: '郑洁', username: 'zhengjie', role: 'Developer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '09:10', color: '#ec4899', email: 'zhengjie@example.com' }
+    { id: 'u-1', name: '张明', username: 'zhangming', role: '项目 Owner', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '10:21', color: '#175cd3', email: 'zhangming@example.com' },
+    { id: 'u-2', name: '李娜', username: 'lina', role: '项目 Owner', projects: ['订单中心', '客户运营'], mfa: '已启用', status: '活跃', lastLogin: '09:48', color: '#0e9384', email: 'lina@example.com' },
+    { id: 'u-3', name: '王磊', username: 'wanglei', role: '项目 Maintainer', projects: ['智能客服'], mfa: '已启用', status: '活跃', lastLogin: '10:05', color: '#0e7090', email: 'wanglei@example.com' },
+    { id: 'u-4', name: '陈晨', username: 'chenchen', role: 'Developer', projects: ['订单中心'], mfa: '未启用', status: '活跃', lastLogin: '09:32', color: '#3e4784', email: 'chenchen@example.com' },
+    { id: 'u-5', name: '赵敏', username: 'zhaomin', role: '审计员', projects: ['全部项目'], mfa: '已启用', status: '活跃', lastLogin: '08:55', color: '#067647', email: 'zhaomin@example.com' },
+    { id: 'u-6', name: '刘洋', username: 'liuyang', role: '平台管理员', projects: ['平台'], mfa: '已启用', status: '活跃', lastLogin: '10:10', color: '#b54708', email: 'liuyang@example.com' },
+    { id: 'u-7', name: '孙悦', username: 'sunyue', role: 'Developer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '09:20', color: '#c01048', email: 'sunyue@example.com' },
+    { id: 'u-8', name: '周航', username: 'zhouhang', role: 'Developer', projects: ['订单中心'], mfa: '未启用', status: '活跃', lastLogin: '09:05', color: '#4e5ba6', email: 'zhouhang@example.com' },
+    { id: 'u-9', name: '吴桐', username: 'wutong', role: '项目 Maintainer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '08:42', color: '#107569', email: 'wutong@example.com' },
+    { id: 'u-10', name: '郑洁', username: 'zhengjie', role: 'Developer', projects: ['订单中心'], mfa: '已启用', status: '活跃', lastLogin: '09:10', color: '#b42318', email: 'zhengjie@example.com' }
   ];
+  const CURRENT_USER = '张明';
 
   const AUDIT = [
     { id: 'AUD-1021', time: '10:21', actor: '张明', action: '审批发布', resource: 'rel-24', result: '成功', ip: '10.0.8.21', trace: 'tr-8f3a2c', detail: { before: { status: 'PENDING_APPROVAL' }, after: { status: 'APPROVED' } } },
@@ -1248,50 +1251,19 @@ func Next(state State, picked bool) State {
   const MRS = [
     {
       id: '!128', repoId: 'repo-order-api', projectId: 'p-order', title: 'feat: 订单履约超时预警', author: 'Coding Agent', source: 'feat/order-timeout', target: 'main', status: '待评审', updated: '10:18',
-      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '待处理' }],
-      additions: 126, deletions: 38, files: 4,
-      diff: [
-        { type: 'meta', text: 'diff --git a/internal/fulfillment/timeout.go b/internal/fulfillment/timeout.go' },
-        { type: 'meta', text: '@@ -24,6 +24,18 @@ func (s *Service) CheckTimeout(ctx context.Context) error {' },
-        { type: 'add', text: '+  thresholds, err := s.cfg.TimeoutThresholds(ctx)' },
-        { type: 'add', text: '+  if err != nil { return fmt.Errorf("load threshold: %w", err) }' },
-        { type: 'add', text: '+  for _, order := range orders {' },
-        { type: 'add', text: '+    if order.IsOverdue(thresholds) {' },
-        { type: 'add', text: '+      s.notifier.Warn(ctx, order)' },
-        { type: 'add', text: '+    }' },
-        { type: 'add', text: '+  }' }
-      ]
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '待处理' }]
     },
     {
       id: '!127', repoId: 'repo-order-web', projectId: 'p-order', title: 'feat: 履约看板移动端适配', author: 'Coding Agent', source: 'feat/mobile-dashboard', target: 'main', status: '待评审', updated: '10:16',
-      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '运行中' }, { name: 'review', status: '待处理' }],
-      additions: 84, deletions: 21, files: 3,
-      diff: [
-        { type: 'meta', text: 'diff --git a/src/pages/Dashboard.tsx b/src/pages/Dashboard.tsx' },
-        { type: 'meta', text: '@@ -12,6 +12,14 @@ export function Dashboard() {' },
-        { type: 'add', text: '+  const isMobile = useMediaQuery("(max-width: 640px)")' },
-        { type: 'add', text: '+  return isMobile ? <MobileDashboard /> : <DesktopDashboard />' }
-      ]
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '运行中' }, { name: 'review', status: '待处理' }]
     },
     {
       id: '!129', repoId: 'repo-customer-portal', projectId: 'p-customer', title: 'fix: health check timeout', author: 'Coding Agent', source: 'fix/health-check', target: 'main', status: '已批准', updated: '09:18',
-      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }],
-      additions: 18, deletions: 9, files: 2,
-      diff: [
-        { type: 'meta', text: 'diff --git a/src/server/health.ts b/src/server/health.ts' },
-        { type: 'del', text: '-  const timeout = 5000' },
-        { type: 'add', text: '+  const timeout = 15000' }
-      ]
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }]
     },
     {
       id: '!126', repoId: 'repo-order-worker', projectId: 'p-order', title: 'fix: state machine transition', author: 'Coding Agent', source: 'fix/state-machine', target: 'main', status: '已合并', updated: '09:56',
-      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }],
-      additions: 42, deletions: 16, files: 3,
-      diff: [
-        { type: 'meta', text: 'diff --git a/internal/order/state.go b/internal/order/state.go' },
-        { type: 'del', text: '-  if state == StatePaid { return StateShipped }' },
-        { type: 'add', text: '+  if state == StatePaid && order.IsPicked { return StateShipped }' }
-      ]
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }]
     }
   ];
 
@@ -1299,6 +1271,7 @@ func Next(state State, picked bool) State {
     '!128': {
       description: '新增履约超时阈值读取与预警通知，补充超时判断单测。',
       requirementId: 'RQ-101',
+      reviews: [],
       comments: [
         { id: 'MC-128-1', author: '陈晨', time: '10:12', kind: 'review', file: 'internal/fulfillment/timeout.go', line: 9, code: 'thresholds, err := s.cfg.TimeoutThresholds(ctx)', content: '这里需要判断 err 并返回带上下文的错误；建议补充 nil 判断。' },
         { id: 'MC-128-2', author: '张明', time: '10:15', kind: 'comment', content: '整体方案没问题，补齐错误处理后可以进入合并。' },
@@ -1308,6 +1281,7 @@ func Next(state State, picked bool) State {
     '!127': {
       description: '为履约看板增加移动端断点适配与移动指标卡。',
       requirementId: 'RQ-103',
+      reviews: [],
       comments: [
         { id: 'MC-127-1', author: '李娜', time: '10:14', kind: 'review', file: 'src/pages/Dashboard.tsx', line: 16, code: 'const isMobile = useMediaQuery("(max-width: 640px)")', content: '移动端断点建议与设计规范保持一致。' }
       ]
@@ -1315,6 +1289,8 @@ func Next(state State, picked bool) State {
     '!126': {
       description: '修复已支付但未拣货订单被错误推进到已发货的问题。',
       requirementId: 'RQ-111',
+      reviews: [{ id: 'RV-126-1', author: '张明', event: 'APPROVED', time: '09:56', body: '状态机分支已覆盖，合并后观察异常单。', dismissed: false }],
+      mergedAt: '09:58',
       comments: [
         { id: 'MC-126-1', author: '张明', time: '09:58', kind: 'comment', content: '状态机分支已覆盖，合并后观察异常单。' }
       ]
@@ -1322,12 +1298,357 @@ func Next(state State, picked bool) State {
     '!129': {
       description: '延长健康检查超时时间，修复探针偶发失败。',
       requirementId: null,
+      reviews: [{ id: 'RV-129-1', author: '李娜', event: 'APPROVED', time: '09:20', body: '测试环境验证通过，已批准。', dismissed: false }],
       comments: [
         { id: 'MC-129-1', author: '李娜', time: '09:20', kind: 'comment', content: '测试环境验证通过，已批准。' }
       ]
     }
   };
   MRS.forEach((mr) => Object.assign(mr, MR_EXTRAS[mr.id] || { description: '', requirementId: null, comments: [] }));
+
+  /* ---------------- MR diffs and commits ---------------- */
+
+  // The literal header only supplies the function context; old/new counts are derived from rows.
+  function diffHunk(header, oldStart, newStart, rows) {
+    const context = String(header).replace(/^@@[^@]*@@\s*/, '').trim();
+    const oldCount = rows.filter((row) => !row.startsWith('+')).length;
+    const newCount = rows.filter((row) => !row.startsWith('-')).length;
+    return {
+      header: `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@${context ? ` ${context}` : ''}`,
+      oldStart,
+      newStart,
+      rows
+    };
+  }
+
+  function fileDiffStats(file) {
+    let additions = 0;
+    let deletions = 0;
+    (file.hunks || []).forEach((hunk) => {
+      (hunk.rows || []).forEach((row) => {
+        if (row.startsWith('+')) additions += 1;
+        else if (row.startsWith('-')) deletions += 1;
+      });
+    });
+    return { additions, deletions };
+  }
+
+  function diffTotals(files) {
+    return (files || []).reduce((sum, file) => {
+      const stats = fileDiffStats(file);
+      sum.additions += stats.additions;
+      sum.deletions += stats.deletions;
+      return sum;
+    }, { additions: 0, deletions: 0 });
+  }
+
+  // Demo commits touch disjoint files, so the MR diff can be derived by unioning their hunks.
+  function filesFromCommits(commits) {
+    const byPath = new Map();
+    const warned = new Set();
+    (commits || []).forEach((commit) => {
+      commit.files.forEach((file) => {
+        if (!byPath.has(file.path)) byPath.set(file.path, { path: file.path, hunks: [] });
+        else if (!warned.has(file.path)) {
+          warned.add(file.path);
+          console.warn(`[MR diff] ${file.path} spans multiple commits; hunk line numbers may need rebasing.`);
+        }
+        byPath.get(file.path).hunks.push(...file.hunks);
+      });
+    });
+    return Array.from(byPath.values()).sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  const MR_DIFFS = {
+    '!128': {
+      commits: [
+        {
+          sha: 'e5f1b90', message: 'chore: 更新订单服务超时配置', author: '张明', time: '10:17',
+          files: [{
+            path: 'configs/order-api.yaml',
+            hunks: [diffHunk('@@ -12,8 +12,14 @@ fulfillment:', 12, 12, [
+              ' fulfillment:',
+              '   worker_pool: 4',
+              '-  timeout: 60s',
+              '-  scan_interval: 5m',
+              '+  timeout_thresholds:',
+              '+    express: 30m',
+              '+    standard: 4h',
+              '+  notify:',
+              '+    channel: inapp',
+              '+    batch: 20',
+              '   retry: 3'
+            ])]
+          }]
+        },
+        {
+          sha: 'c9a4f02', message: 'test: 覆盖超时阈值与预警单测', author: 'Coding Agent', time: '10:11',
+          files: [{
+            path: 'internal/fulfillment/timeout_test.go',
+            hunks: [diffHunk('@@ -18,6 +18,16 @@ func TestCheckTimeout(t *testing.T) {', 18, 18, [
+              ' func TestCheckTimeout(t *testing.T) {',
+              '   svc := newTestService(t)',
+              '+  t.Run("threshold from config", func(t *testing.T) {',
+              '+    thresholds := map[string]time.Duration{"express": 30 * time.Minute}',
+              '+    svc := newTestService(t, WithThresholds(thresholds))',
+              '+    assert.True(t, svc.IsOverdue(expressOrder))',
+              '+  })',
+              '+  t.Run("notifier receives overdue order", func(t *testing.T) {',
+              '+    notifier := &fakeNotifier{}',
+              '+    svc := newTestService(t, WithNotifier(notifier))',
+              '+    require.NoError(t, svc.CheckTimeout(ctx))',
+              '+    assert.Len(t, notifier.warnings, 1)',
+              '+  })',
+              ' }'
+            ])]
+          }]
+        },
+        {
+          sha: 'a1f3c9e', message: 'feat: 增加履约超时阈值读取与预警通知', author: 'Coding Agent', time: '10:02',
+          files: [
+            {
+              path: 'internal/fulfillment/timeout.go',
+              hunks: [
+                diffHunk('@@ -6,8 +6,15 @@ func (s *Service) CheckTimeout(ctx context.Context) error {', 6, 6, [
+                  ' func (s *Service) CheckTimeout(ctx context.Context) error {',
+                  '   orders, err := s.repo.OverdueCandidates(ctx)',
+                  '   if err != nil { return err }',
+                  '+  thresholds, err := s.cfg.TimeoutThresholds(ctx)',
+                  '+  if err != nil {',
+                  '+    return fmt.Errorf("load threshold: %w", err)',
+                  '+  }',
+                  '   now := s.clock.Now()',
+                  '   for _, order := range orders {',
+                  '-    if order.IsOverdue() {',
+                  '+    if order.IsOverdue(thresholds) {',
+                  '+      s.notifier.Warn(ctx, order)',
+                  '+      metrics.TimeoutAlert.Inc()',
+                  '+    }',
+                  '   }',
+                  '   return nil'
+                ]),
+                diffHunk('@@ -31,2 +43,5 @@ func (s *Service) shouldNotify(order Order) bool {', 31, 43, [
+                  ' func (s *Service) shouldNotify(order Order) bool {',
+                  '+  if order.IsClosed() { return false }',
+                  '+  if order.NotifiedAt != nil { return false }',
+                  '+  return order.OverdueBy > 0',
+                  ' }'
+                ])
+              ]
+            },
+            {
+              path: 'internal/fulfillment/timeout_notify.go',
+              hunks: [diffHunk('@@ -0,0 +1,21 @@', 0, 1, [
+                '+package fulfillment',
+                '+',
+                '+import (',
+                '+  "context"',
+                '+  "log/slog"',
+                '+)',
+                '+',
+                '+type timeoutNotifier struct {',
+                '+  log *slog.Logger',
+                '+}',
+                '+',
+                '+func (n *timeoutNotifier) Warn(ctx context.Context, order Order) {',
+                '+  n.log.WarnContext(ctx, "order timeout",',
+                '+    slog.String("order_id", order.ID),',
+                '+    slog.Duration("overdue_by", order.OverdueBy),',
+                '+  )',
+                '+}',
+                '+',
+                '+func (s *Service) notifyTimeout(ctx context.Context, order Order) {',
+                '+  s.notifier.Warn(ctx, order)',
+                '+}'
+              ])]
+            }
+          ]
+        }
+      ]
+    },
+    '!127': {
+      commits: [
+        {
+          sha: 'd2e8a77', message: 'style: 调整移动指标卡间距', author: '李娜', time: '10:16',
+          files: [{
+            path: 'src/components/MobileDashboard.tsx',
+            hunks: [diffHunk('@@ -8,8 +8,13 @@ export function MobileDashboard() {', 8, 8, [
+              '   return (',
+              '     <div className="mobile-dashboard">',
+              '-      <MetricCard title="今日单量" value={data.today} />',
+              '-      <MetricCard title="超时率" value={data.overdueRate} />',
+              '+      <div className="metric-grid">',
+              '+        <MetricCard title="今日单量" value={data.today} />',
+              '+        <MetricCard title="超时率" value={data.overdueRate} />',
+              '+        <MetricCard title="履约中" value={data.inProgress} />',
+              '+      </div>',
+              '       <OrderList orders={data.orders} compact />',
+              '     </div>',
+              '   )'
+            ])]
+          }]
+        },
+        {
+          sha: 'b7d2e11', message: 'feat: 履约看板增加移动端断点', author: 'Coding Agent', time: '10:08',
+          files: [
+            {
+              path: 'src/pages/Dashboard.tsx',
+              hunks: [diffHunk('@@ -12,5 +12,9 @@ export function Dashboard() {', 12, 12, [
+                '   const { data } = useDashboard()',
+                '   const isCompact = useViewport().width < 1024',
+                '   const metrics = useMetrics(data)',
+                '   const [tab, setTab] = useState<DashboardTab>("overview")',
+                '+  const isMobile = useMediaQuery("(max-width: 640px)")',
+                '+  if (isMobile) {',
+                '+    return <MobileDashboard data={data} />',
+                '+  }',
+                '   return ('
+              ])]
+            },
+            {
+              path: 'src/hooks/useMediaQuery.ts',
+              hunks: [diffHunk('@@ -0,0 +1,12 @@', 0, 1, [
+                '+import { useEffect, useState } from "react"',
+                '+',
+                '+export function useMediaQuery(query: string) {',
+                '+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)',
+                '+  useEffect(() => {',
+                '+    const media = window.matchMedia(query)',
+                '+    const listener = () => setMatches(media.matches)',
+                '+    media.addEventListener("change", listener)',
+                '+    return () => media.removeEventListener("change", listener)',
+                '+  }, [query])',
+                '+  return matches',
+                '+}'
+              ])]
+            }
+          ]
+        }
+      ]
+    },
+    '!126': {
+      commits: [
+        {
+          sha: 'f8a2c11', message: 'test: 增加状态机回归用例', author: 'Coding Agent', time: '09:56',
+          files: [{
+            path: 'internal/order/state_test.go',
+            hunks: [diffHunk('@@ -40,5 +40,13 @@ func TestStateTransition(t *testing.T) {', 40, 40, [
+              '   t.Run("paid order can ship", func(t *testing.T) {',
+              '     machine := NewMachine()',
+              '-    next := machine.Next(StatePaid)',
+              '-    assert.Equal(t, StateShipped, next)',
+              '+    next := machine.Next(StatePaid, false)',
+              '+    assert.Equal(t, StateAwaitingPick, next)',
+              '+  })',
+              '+  t.Run("paid and picked order can ship", func(t *testing.T) {',
+              '+    machine := NewMachine()',
+              '+    next := machine.Next(StatePaid, true)',
+              '+    assert.Equal(t, StateShipped, next)',
+              '   })',
+              ' }'
+            ])]
+          }]
+        },
+        {
+          sha: 'e2b7d10', message: 'fix: 已支付订单需拣货后才可发货', author: '张明', time: '09:48',
+          files: [
+            {
+              path: 'internal/order/state.go',
+              hunks: [diffHunk('@@ -18,8 +18,11 @@ func (m *Machine) Next(state State, picked bool) State {', 18, 18, [
+                '   switch state {',
+                '   case StatePaid:',
+                '-    return StateShipped',
+                '+    if !picked {',
+                '+      return StateAwaitingPick',
+                '+    }',
+                '+    return StateShipped',
+                '   case StatePicked:',
+                '     return StateShipped',
+                '   default:',
+                '     return state'
+              ])]
+            },
+            {
+              path: 'internal/order/events.go',
+              hunks: [diffHunk('@@ -9,6 +9,9 @@ func (m *Machine) emit(next State) {', 9, 9, [
+                '   m.events = append(m.events, Event{',
+                '     From: m.state,',
+                '     To:   next,',
+                '+    At:   m.clock.Now(),',
+                '+    By:   m.actor,',
+                '   })',
+                '+  m.metrics.Transition(next)'
+              ])]
+            }
+          ]
+        }
+      ]
+    },
+    '!129': {
+      commits: [
+        {
+          sha: 'b4c1e09', message: 'fix: 延长健康检查超时并补齐探针参数', author: 'Coding Agent', time: '09:18',
+          files: [
+            {
+              path: 'src/server/health.ts',
+              hunks: [diffHunk('@@ -3,10 +3,14 @@ export const checkHealth = async () => {', 3, 3, [
+                ' export const checkHealth = async () => {',
+                '   const controller = new AbortController()',
+                '-  const timeout = 5000',
+                '+  const timeout = 15000',
+                '+  const startedAt = performance.now()',
+                '   const timer = setTimeout(() => controller.abort(), timeout)',
+                '-  const response = await fetch("/healthz", { signal: controller.signal })',
+                '-  clearTimeout(timer)',
+                '+  try {',
+                '+    const response = await fetch("/healthz", { signal: controller.signal })',
+                '+    return { ok: response.ok, latency: performance.now() - startedAt }',
+                '+  } finally {',
+                '+    clearTimeout(timer)',
+                '+  }',
+                ' }'
+              ])]
+            },
+            {
+              path: 'deploy/probe.yaml',
+              hunks: [diffHunk('@@ -6,4 +6,6 @@ spec:', 6, 6, [
+                '   httpGet:',
+                '     path: /healthz',
+                '     port: 8080',
+                '+  periodSeconds: 10',
+                '+  failureThreshold: 6'
+              ])]
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  Object.values(MR_DIFFS).forEach((entry) => {
+    entry.commits.forEach((commit) => {
+      const stats = diffTotals(commit.files);
+      commit.additions = stats.additions;
+      commit.deletions = stats.deletions;
+    });
+    entry.files = filesFromCommits(entry.commits);
+    const totals = diffTotals(entry.files);
+    entry.additions = totals.additions;
+    entry.deletions = totals.deletions;
+  });
+
+  MRS.forEach((mr) => {
+    const diff = MR_DIFFS[mr.id];
+    mr.diffFiles = diff ? diff.files : [];
+    mr.commits = diff ? diff.commits : [];
+    mr.additions = diff ? diff.additions : 0;
+    mr.deletions = diff ? diff.deletions : 0;
+    mr.files = diff ? diff.files.length : 0;
+    mr.reviews = Array.isArray(mr.reviews) ? mr.reviews : [];
+    mr.headSha = mr.commits[0]?.sha || '';
+    mr.conflict = !!mr.conflict;
+    mr.mergedAt = mr.mergedAt || null;
+  });
 
   const DOCS = [
     {
@@ -1466,7 +1787,31 @@ func Next(state State, picked bool) State {
     repoTab: 'code',
     repoFile: 'README.md',
     repoBranch: 'main',
-    mrCommentSeq: 500,
+    mrTab: 'overview',
+    mrDetailId: null,
+    mrLoad: { key: null, status: 'idle', error: null, fetchedAt: null, seq: 0, promise: null },
+    mrData: null,
+    mrLineComposer: null,
+    mrRequestSeq: 0,
+    preview: {
+      taskId: null,
+      status: 'idle',
+      reason: '',
+      headSha: '',
+      openedAt: null,
+      lastActiveAt: null,
+      idleMs: 30 * 60 * 1000,
+      maxMs: 8 * 60 * 60 * 1000,
+      buildTimer: null,
+      idleTimer: null,
+      maxTimer: null,
+      mode: 'standalone',
+      device: 'desktop',
+      buildLog: [],
+      error: '',
+      nextBuildError: '',
+      stale: false
+    },
     knowledgeTab: 'project',
     knowledgeSearch: '',
     knowledgeType: 'all',
@@ -1634,6 +1979,16 @@ func Next(state State, picked bool) State {
     return match ? decodeURIComponent(match[1]) : null;
   };
 
+  const taskPreviewRouteInfo = () => {
+    const match = state.route.match(/^#\/tasks\/([^/?#]+)\/preview\/?$/);
+    if (!match) return null;
+    try {
+      return { taskId: decodeURIComponent(match[1]) };
+    } catch (error) {
+      return null;
+    }
+  };
+
   function syncTaskProject() {
     const taskId = taskIdFromRoute();
     const task = taskId ? taskById(taskId) : null;
@@ -1704,7 +2059,17 @@ func Next(state State, picked bool) State {
   }
 
   /* ---------------- shell rendering ---------------- */
+  function pageTitleForRoute() {
+    if (taskPreviewRouteInfo()) return '任务预览';
+    if (taskIdFromRoute()) return 'Agent 任务';
+    if (repoRouteInfo()) return '代码仓';
+    if (isKnowledgeRoute()) return '知识库';
+    if (pipelineRouteInfo()) return '流水线';
+    return ROUTES[state.route]?.title || '项目空间';
+  }
+
   function renderTopbar() {
+    document.title = `${pageTitleForRoute()} · AI DevOps`;
     const active = moduleForRoute(state.route);
     $('#topnav').innerHTML = state.navConfig
       .filter((item) => item.visible)
@@ -1857,6 +2222,8 @@ func Next(state State, picked bool) State {
       return run ? renderPipelineRunDetail(run.id) : renderPipelineNotFound();
     }
     if (state.route.startsWith('#/pipelines/')) return renderPipelineNotFound('流水线地址无效');
+    const taskPreviewInfo = taskPreviewRouteInfo();
+    if (taskPreviewInfo) return renderTaskPreview(taskPreviewInfo.taskId);
     const taskId = taskIdFromRoute();
     if (taskId) return renderTaskDetail(taskId);
     switch (meta.page) {
@@ -1914,13 +2281,15 @@ func Next(state State, picked bool) State {
         <span style="margin-left:auto;">${pill(project.status)}</span>
       </div>
       <p class="project-card-desc">${esc(project.desc)}</p>
-      <div class="progress-label"><span class="muted" style="font-size:10px;">${esc(iteration ? iteration.name : '暂无迭代')}</span><span style="font-size:10px;color:#8da0b5;">${stats.ready}/${stats.total}</span></div>
-      <div style="margin-top:6px;">${progress(progressValue)}</div>
+      <div class="project-card-progress">
+        <div class="project-card-progress-meta"><span>${esc(iteration ? iteration.name : '暂无迭代')}</span><span class="faint">${stats.ready}/${stats.total}</span></div>
+        ${progress(progressValue)}
+      </div>
       <div class="project-card-stats">
         <span>健康度 <b>${project.health}%</b></span>
         <span>需求 <b>${stats.total}</b></span>
         <span>阻塞 <b>${stats.blocked}</b></span>
-        <span style="margin-left:auto;color:#10b981;">●</span>
+        <span class="dot success project-card-health" aria-hidden="true"></span>
       </div>
       <div class="project-card-meta">
         <span>${icon('clock', 11)} 创建于 ${esc(project.createdAt || '—')}</span>
@@ -2045,6 +2414,7 @@ func Next(state State, picked bool) State {
     ];
     return `
       <div class="req-page ${activeTab === 'list' || activeTab === 'defects' ? 'req-page-fill' : ''}">
+        <h1 class="sr-only">需求管理</h1>
         <div class="tabs">
           ${tabs.map((tab) => `<button class="tab ${activeTab === tab.id ? 'active' : ''}" type="button" data-action="req-tab" data-tab="${tab.id}">${tab.label}${tab.count == null ? '' : `<span class="tab-count">${tab.count}</span>`}</button>`).join('')}
         </div>
@@ -2093,7 +2463,7 @@ func Next(state State, picked bool) State {
                 <td><div class="cell-main"><b>${esc(item.title)}</b>${item.deferredTo ? `<small>延期至 ${esc(item.deferredTo === 'backlog' ? 'Backlog' : iterationById(item.deferredTo)?.version || item.deferredTo)}</small>` : ''}</div></td>
                 <td><div class="flex" style="gap:5px;flex-wrap:wrap;">${pill(item.status)}${item.deferredTo ? '<span class="tag">已延期</span>' : ''}</div></td>
                 <td>${priorityPill(item.priority)}</td>
-                <td><div class="cell-main"><span class="avatar-sm" style="background:#e0f2fe;color:#0369a1;">${esc(item.owner.slice(0, 1))}</span><span>${esc(item.owner)}</span></div></td>
+                <td><div class="cell-main"><span class="avatar-sm">${esc(item.owner.slice(0, 1))}</span><span>${esc(item.owner)}</span></div></td>
                 <td><div class="flex" style="gap:4px;flex-wrap:wrap;">${(item.apps || []).map((app) => `<span class="tag">${esc(app)}</span>`).join('') || '<span class="faint">—</span>'}</div></td>
                 <td><div class="release-cell"><div class="release-select-wrap ${linkedRelease ? '' : 'unset'}"><span class="release-select-display" title="${esc(releaseDisplay)}">${esc(releaseDisplay)}</span><span class="release-select-chevron">▾</span><select class="req-release-select" data-action="req-release-select" data-id="${item.id}" aria-label="关联发布"><option value="" ${!linkedRelease ? 'selected' : ''}>未关联</option>${releases.map((release) => `<option value="${release.id}" ${linkedRelease?.id === release.id ? 'selected' : ''}>${esc(release.name)} (${esc(releaseWindow(release))})</option>`).join('')}</select></div></div></td>
                 <td class="nowrap">${esc(item.updated)}</td>
@@ -2179,7 +2549,7 @@ func Next(state State, picked bool) State {
                   <td>${defectSeverityPill(item.severity)}</td>
                   <td>${defectStatusPill(item.status)}</td>
                   <td>${priorityPill(item.priority)}</td>
-                  <td><div class="cell-main"><span class="avatar-sm" style="background:#e0f2fe;color:#0369a1;">${esc(item.owner.slice(0, 1))}</span><span>${esc(item.owner)}</span></div></td>
+                  <td><div class="cell-main"><span class="avatar-sm">${esc(item.owner.slice(0, 1))}</span><span>${esc(item.owner)}</span></div></td>
                   <td>${req ? `<div class="defect-req-cell"><span class="tag">${esc(req.id)}</span><span class="defect-req-title" title="${esc(req.title)}">${esc(req.title)}</span></div>` : '<span class="faint">未关联</span>'}</td>
                   <td class="nowrap">${esc(item.updated)}</td>
                   <td><span class="muted">→</span></td>
@@ -2359,6 +2729,238 @@ func Next(state State, picked bool) State {
     return task.type || task.agent;
   }
 
+  const PREVIEW_TASK_TYPES = ['需求开发', '缺陷修复', '流水线修复'];
+
+  function taskPreviewMeta(task) {
+    if (!task) return { eligible: false, ready: false, live: false, active: false };
+    const runnable = PREVIEW_TASK_TYPES.includes(taskType(task));
+    const ready = runnable && ['待审批', '待确认', '成功'].includes(task.status);
+    const live = runnable && task.status === '运行中';
+    return { eligible: runnable && (ready || live), ready, live, active: previewIsActiveFor(task.id) };
+  }
+
+  function previewIsActiveFor(taskId) {
+    return state.preview.taskId === taskId && ['building', 'running'].includes(state.preview.status);
+  }
+
+  function previewHeadFor(task) {
+    return task?.previewHead || 'a1f3c9e';
+  }
+
+  function previewTask() {
+    return state.preview.taskId ? taskById(state.preview.taskId) : null;
+  }
+
+  const isPreviewRoute = (taskId) => taskPreviewRouteInfo()?.taskId === taskId;
+
+  function formatPreviewDuration(ms) {
+    const total = Math.max(0, Math.ceil(Number(ms) / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function previewReasonLabel(reason) {
+    return ({ manual: '手动关闭', idle: '空闲超时', logout: '退出登录', switched: '切换任务', max: '达到最长寿命', build_failed: '构建失败' })[reason] || '已关闭';
+  }
+
+  function previewStatusPill(status) {
+    if (status === 'running') return '<span class="pill success">运行中</span>';
+    if (status === 'building') return '<span class="pill info">构建中</span>';
+    if (status === 'error') return '<span class="pill danger">构建失败</span>';
+    if (status === 'closed') return '<span class="pill neutral">已关闭</span>';
+    return '<span class="pill neutral">未打开</span>';
+  }
+
+  function previewAppFor(task) {
+    if (task.id === 'T-203') return { title: task.previewTitle || '订单状态机可视化', app: task.previewApp || 'order-web', html: renderOrderStatePreview() };
+    if (task.id === 'T-902') return { title: task.previewTitle || 'Order Worker 运行健康', app: task.previewApp || 'order-worker', html: renderWorkerHealthPreview() };
+    return { title: task.previewTitle || task.title, app: task.previewApp || 'demo-app', html: renderGenericPreviewApp(task) };
+  }
+
+  function previewUrlFor(mode, app) {
+    return mode === 'shell' ? `https://base.example/apps/${app.app}` : 'http://127.0.0.1:5173/';
+  }
+
+  function clearPreviewTimers() {
+    const preview = state.preview;
+    if (preview.buildTimer) clearTimeout(preview.buildTimer);
+    if (preview.idleTimer) clearInterval(preview.idleTimer);
+    if (preview.maxTimer) clearTimeout(preview.maxTimer);
+    preview.buildTimer = null;
+    preview.idleTimer = null;
+    preview.maxTimer = null;
+  }
+
+  function tickPreview() {
+    if (state.preview.status !== 'running') return;
+    const now = Date.now();
+    const idleLeft = state.preview.idleMs - (now - state.preview.lastActiveAt);
+    const maxLeft = state.preview.maxMs - (now - state.preview.openedAt);
+    if (maxLeft <= 0) { closePreview('max'); return; }
+    if (idleLeft <= 0) { closePreview('idle'); return; }
+    const countdown = document.querySelector('#preview-countdown');
+    if (countdown) countdown.textContent = `空闲 ${formatPreviewDuration(idleLeft)} 后自动关闭 · 最长 ${formatPreviewDuration(maxLeft)}`;
+  }
+
+  function startPreviewTimers() {
+    clearPreviewTimers();
+    state.preview.idleTimer = setInterval(tickPreview, 1000);
+    state.preview.maxTimer = setTimeout(() => closePreview('max'), Math.max(0, state.preview.maxMs));
+    tickPreview();
+  }
+
+  function startPreview(taskId, options = {}) {
+    const task = taskById(taskId);
+    const meta = taskPreviewMeta(task);
+    if (!task || !meta.ready) { toast('该任务暂不可预览。', 'warning'); return false; }
+    const current = state.preview;
+    if (current.taskId && current.taskId !== taskId && ['building', 'running'].includes(current.status)) {
+      closePreview('switched', { silent: true, render: false });
+      toast('单用户仅允许 1 个预览沙箱，已关闭上一个预览。', 'info', '预览已切换');
+    }
+    clearPreviewTimers();
+    const failMessage = current.nextBuildError || '';
+    const fail = !!failMessage || !!options.failBuild;
+    state.preview = {
+      ...state.preview,
+      taskId,
+      status: 'building',
+      reason: '',
+      headSha: previewHeadFor(task),
+      openedAt: Date.now(),
+      lastActiveAt: Date.now(),
+      mode: options.mode || state.preview.mode || 'standalone',
+      device: options.device || state.preview.device || 'desktop',
+      buildLog: [
+        `[preview] hydrate snapshot ${task.id} @ ${previewHeadFor(task)}`,
+        '[preview] pnpm install --frozen-lockfile',
+        '[preview] pnpm build',
+        '[preview] go build ./...',
+        '[preview] starting web:5173 server:8080',
+        '[preview] waiting for health checks...'
+      ],
+      error: '',
+      nextBuildError: '',
+      stale: false
+    };
+    if (isPreviewRoute(taskId)) renderMain();
+    state.preview.buildTimer = setTimeout(() => {
+      if (state.preview.taskId !== taskId || state.preview.status !== 'building') return;
+      state.preview.buildTimer = null;
+      if (fail) {
+        state.preview.status = 'error';
+        state.preview.error = failMessage || '构建失败：order-web 类型检查未通过（演示）。';
+        state.preview.buildLog.push(`[preview] ERROR ${state.preview.error}`);
+        state.preview.buildLog.push('[preview] preview aborted; sandbox stopped');
+        state.preview.reason = 'build_failed';
+        if (isPreviewRoute(taskId)) renderMain();
+        toast('预览构建失败，请查看日志。', 'error', '构建失败');
+        return;
+      }
+      state.preview.status = 'running';
+      state.preview.openedAt = Date.now();
+      state.preview.lastActiveAt = Date.now();
+      state.preview.buildLog.push('[preview] health check /healthz 200');
+      state.preview.buildLog.push('[preview] preview ready · token issued · idle 30m / max 8h');
+      startPreviewTimers();
+      if (isPreviewRoute(taskId) || taskIdFromRoute() === taskId) renderMain();
+      toast('预览已就绪。', 'success', '预览运行中');
+    }, options.fast ? 350 : 1100);
+    return true;
+  }
+
+  function closePreview(reason = 'manual', options = {}) {
+    const taskId = state.preview.taskId;
+    const wasActive = ['building', 'running', 'error'].includes(state.preview.status);
+    clearPreviewTimers();
+    state.preview.status = 'closed';
+    state.preview.reason = reason;
+    if (wasActive && taskId) audit('关闭预览沙箱', taskId, '成功', { after: { reason } });
+    if (wasActive && !options.silent) {
+      toast(`预览沙箱已关闭（${previewReasonLabel(reason)}）。`, reason === 'idle' || reason === 'max' ? 'warning' : 'info', '预览已关闭');
+    }
+    if (options.render !== false && taskId && (isPreviewRoute(taskId) || taskIdFromRoute() === taskId)) renderMain();
+  }
+
+  function resetPreviewIdle() {
+    if (state.preview.status !== 'running') return;
+    state.preview.lastActiveAt = Date.now();
+    tickPreview();
+  }
+
+  function setPreviewMode(mode) {
+    if (!['standalone', 'shell'].includes(mode)) return;
+    state.preview.mode = mode;
+    const frame = document.querySelector('.preview-frame');
+    if (frame) frame.dataset.mode = mode;
+    document.querySelectorAll('[data-action="preview-mode"]').forEach((button) => button.classList.toggle('active', button.dataset.mode === mode));
+    const url = document.querySelector('#preview-url');
+    const task = previewTask();
+    if (url && task) url.textContent = previewUrlFor(mode, previewAppFor(task));
+  }
+
+  function setPreviewDevice(device) {
+    if (!['desktop', 'mobile'].includes(device)) return;
+    state.preview.device = device;
+    document.querySelector('.preview-frame')?.classList.toggle('is-mobile', device === 'mobile');
+    document.querySelectorAll('[data-action="preview-device"]').forEach((button) => button.classList.toggle('active', button.dataset.device === device));
+  }
+
+  function openPreviewInNewTab() {
+    const task = previewTask();
+    if (!task || state.preview.status !== 'running') return;
+    const app = previewAppFor(task);
+    const blob = new Blob([app.html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank');
+    if (!win) { URL.revokeObjectURL(url); toast('浏览器拦截了新标签，请允许弹窗。', 'warning'); return; }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('已在新标签打开预览（演示）。', 'info');
+  }
+
+  function markPreviewStaleForTask(taskId) {
+    if (state.preview.taskId === taskId && ['building', 'running'].includes(state.preview.status)) {
+      state.preview.stale = true;
+      if (isPreviewRoute(taskId)) renderMain();
+    }
+  }
+
+  function openTaskPreview(taskId) {
+    const task = taskById(taskId);
+    const meta = taskPreviewMeta(task);
+    if (!task || !meta.ready) { toast('该任务暂不可预览。', 'warning'); return; }
+    startPreview(taskId);
+    navigate(`#/tasks/${encodeURIComponent(taskId)}/preview`);
+  }
+
+  window.__previewSandbox = {
+    getState: () => ({
+      taskId: state.preview.taskId,
+      status: state.preview.status,
+      reason: state.preview.reason,
+      idleMs: state.preview.idleMs,
+      maxMs: state.preview.maxMs,
+      headSha: state.preview.headSha,
+      mode: state.preview.mode,
+      device: state.preview.device,
+      stale: state.preview.stale
+    }),
+    setLimits: ({ idleMs, maxMs } = {}) => {
+      if (Number(idleMs) > 0) state.preview.idleMs = Number(idleMs);
+      if (Number(maxMs) > 0) state.preview.maxMs = Number(maxMs);
+      tickPreview();
+    },
+    failNextBuild: (message) => { state.preview.nextBuildError = message || '构建失败（模拟）'; },
+    markStale: () => {
+      state.preview.stale = true;
+      if (isPreviewRoute(state.preview.taskId)) renderMain();
+    },
+    open: (taskId) => openTaskPreview(taskId),
+    close: (reason = 'manual') => closePreview(reason)
+  };
+
   function renderTaskDetail(taskId) {
     const task = taskById(taskId);
     if (!task) {
@@ -2370,8 +2972,15 @@ func Next(state State, picked bool) State {
     const reviewable = ['待确认', '待审批'].includes(task.status);
     const retryable = ['失败', '已取消', '已中止', '待修改'].includes(task.status);
     const canStop = ['运行中', '排队中'].includes(task.status);
+    const previewMeta = taskPreviewMeta(task);
+    const previewActive = previewMeta.active;
     const visibleEvents = task._events.slice(0, task._visibleEvents);
     const headActions = [
+      previewMeta.eligible ? (previewActive
+        ? `<button class="btn btn-outline btn-sm" type="button" data-action="open-task-preview" data-id="${task.id}" title="${state.preview.stale ? '当前预览是旧版本，可重新构建' : '查看当前预览沙箱'}">${icon('play', 14)} 查看预览</button>`
+        : previewMeta.ready
+          ? `<button class="btn btn-outline btn-sm" type="button" data-action="open-task-preview" data-id="${task.id}" title="${state.preview.taskId && ['building', 'running'].includes(state.preview.status) ? '打开会关闭当前预览（单用户上限 1 个）' : '打开预览沙箱'}">${icon('play', 14)} 打开预览</button>`
+          : `<button class="btn btn-outline btn-sm" type="button" disabled title="任务完成后可预览">${icon('clock', 14)} 预览准备中</button>`) : '',
       reviewable ? `<button class="btn btn-outline btn-sm" type="button" data-action="reject-task" data-id="${task.id}">要求修改</button>` : '',
       reviewable ? `<button class="btn btn-primary btn-sm" type="button" data-action="approve-task" data-id="${task.id}">${icon('check', 14)} 通过</button>` : '',
       retryable ? `<button class="btn btn-primary btn-sm" type="button" data-action="rerun-task-page" data-id="${task.id}">${icon('rotate', 14)} 重新执行</button>` : ''
@@ -2380,7 +2989,7 @@ func Next(state State, picked bool) State {
       <header class="task-page-head">
         <div class="task-head-main">
           <button class="task-back" type="button" data-action="back-task">← <span>${backLabel}</span></button>
-          <div class="task-page-badges"><span class="task-type">${icon('bot', 12)} ${esc(taskType(task))}</span>${pill(task.status)}<span class="tag">${esc(task.agent)}</span>${task.requirementId ? `<span class="tag">${esc(task.requirementId)}</span>` : ''}${task.pipelineRunId ? `<button class="tag pipeline-task-link" type="button" data-action="open-pipeline-run" data-id="${esc(task.pipelineRunId)}">${icon('pipe', 10)} ${esc(task.pipelineRunId)} · ${esc(task.stageName || '失败阶段')}</button>` : ''}</div>
+          <div class="task-page-badges"><span class="task-type">${icon('bot', 12)} ${esc(taskType(task))}</span>${pill(task.status)}<span class="tag">${esc(task.agent)}</span>${task.requirementId ? `<span class="tag">${esc(task.requirementId)}</span>` : ''}${previewActive ? `<span class="tag preview-live"><span class="preview-live-dot"></span> ${state.preview.status === 'building' ? '预览构建中' : '预览运行中'}</span>` : ''}${previewMeta.ready ? '<span class="tag">预览 smoke 通过</span>' : ''}${task.pipelineRunId ? `<button class="tag pipeline-task-link" type="button" data-action="open-pipeline-run" data-id="${esc(task.pipelineRunId)}">${icon('pipe', 10)} ${esc(task.pipelineRunId)} · ${esc(task.stageName || '失败阶段')}</button>` : ''}</div>
           <h1 class="task-page-title">${esc(task.title)}</h1>
           <div class="task-page-meta">
             <span>${icon('grid', 12)} ${esc(project?.name || '—')}</span>
@@ -2414,6 +3023,398 @@ func Next(state State, picked bool) State {
         </div>
       </div>
     </div>`;
+  }
+
+  function renderTaskPreview(taskId) {
+    const task = taskById(taskId);
+    if (!task) return `<div class="preview-page"><button class="task-back" type="button" data-action="back-task-detail" data-id="${esc(taskId)}">← 返回任务</button><div class="empty"><div class="empty-icon">${icon('bot', 30)}</div><h2>任务不存在</h2><p>该任务可能已被删除或链接已失效。</p></div></div>`;
+    const meta = taskPreviewMeta(task);
+    if (!meta.eligible) return `<div class="preview-page"><button class="task-back" type="button" data-action="back-task-detail" data-id="${esc(task.id)}">← 返回任务</button><div class="empty"><div class="empty-icon">${icon('play', 30)}</div><h2>该任务没有可预览的应用</h2><p>只有需求开发、缺陷修复和流水线修复任务会产生可运行的预览。</p><button class="btn btn-primary" type="button" data-action="back-task-detail" data-id="${esc(task.id)}">返回任务</button></div></div>`;
+    const app = previewAppFor(task);
+    const active = state.preview.taskId === taskId;
+    const status = active ? state.preview.status : 'idle';
+    const mode = active ? state.preview.mode : 'standalone';
+    const device = active ? state.preview.device : 'desktop';
+    const headSha = active ? state.preview.headSha : previewHeadFor(task);
+    const preview = state.preview;
+    const idleLeft = Math.max(0, preview.idleMs - (Date.now() - (preview.lastActiveAt || Date.now())));
+    const maxLeft = Math.max(0, preview.maxMs - (Date.now() - (preview.openedAt || Date.now())));
+    const countdownText = status === 'running'
+      ? `空闲 ${formatPreviewDuration(idleLeft)} 后自动关闭 · 最长 ${formatPreviewDuration(maxLeft)}`
+      : status === 'building' ? '正在构建…'
+        : status === 'error' ? '构建失败'
+          : status === 'closed' ? `已关闭（${previewReasonLabel(preview.reason)}）`
+            : meta.live ? '任务执行中，预览准备中' : '未打开';
+    const statusText = status === 'running' ? '预览运行中' : status === 'building' ? '预览构建中' : status === 'error' ? '预览构建失败' : status === 'closed' ? `预览已关闭：${previewReasonLabel(preview.reason)}` : '预览未打开';
+    const actionButtons = [];
+    if (status === 'running') {
+      actionButtons.push(`<div class="preview-seg" role="group" aria-label="预览模式"><button class="preview-seg-btn ${mode === 'standalone' ? 'active' : ''}" type="button" data-action="preview-mode" data-mode="standalone">独立预览</button><button class="preview-seg-btn ${mode === 'shell' ? 'active' : ''}" type="button" data-action="preview-mode" data-mode="shell">基座内预览</button></div>`);
+      actionButtons.push(`<div class="preview-seg" role="group" aria-label="预览尺寸"><button class="preview-seg-btn ${device === 'desktop' ? 'active' : ''}" type="button" data-action="preview-device" data-device="desktop">桌面</button><button class="preview-seg-btn ${device === 'mobile' ? 'active' : ''}" type="button" data-action="preview-device" data-device="mobile">移动</button></div>`);
+      actionButtons.push(`<button class="btn btn-outline btn-sm" type="button" data-action="preview-keepalive">${icon('clock', 14)} 保持开启</button>`);
+      actionButtons.push(`<button class="btn btn-outline btn-sm" type="button" data-action="preview-rebuild" data-id="${task.id}">${icon('rotate', 14)} 重新构建</button>`);
+      actionButtons.push(`<button class="btn btn-outline btn-sm" type="button" data-action="preview-open-tab">${icon('external', 14)} 新标签打开</button>`);
+      actionButtons.push(`<button class="btn btn-danger btn-sm" type="button" data-action="preview-close">${icon('x', 14)} 关闭预览</button>`);
+    } else if (status === 'building') {
+      actionButtons.push(`<button class="btn btn-outline btn-sm" type="button" data-action="preview-close">取消构建</button>`);
+    } else if (status === 'error') {
+      actionButtons.push(`<button class="btn btn-primary btn-sm" type="button" data-action="preview-rebuild" data-id="${task.id}">${icon('rotate', 14)} 重新构建</button><button class="btn btn-outline btn-sm" type="button" data-action="preview-close">关闭</button>`);
+    } else if (status === 'closed') {
+      actionButtons.push(`<button class="btn btn-primary btn-sm" type="button" data-action="preview-reopen" data-id="${task.id}">${icon('play', 14)} 重新打开</button>`);
+    } else if (status === 'idle' && meta.ready) {
+      actionButtons.push(`<button class="btn btn-primary btn-sm" type="button" data-action="start-task-preview" data-id="${task.id}">${icon('play', 14)} 打开预览</button>`);
+    }
+    const staleBanner = active && preview.stale && status === 'running' ? `<div class="preview-stale" role="status">${icon('alert', 14)} 有新提交，当前预览是旧版本（head ${esc(headSha)}）。<button class="card-link" type="button" data-action="preview-rebuild" data-id="${task.id}">重新构建 →</button></div>` : '';
+    let body = '';
+    if (status === 'running') {
+      body = `<div class="preview-frame ${device === 'mobile' ? 'is-mobile' : ''}" data-mode="${mode}">
+        <div class="preview-browser">
+          <div class="preview-browser-bar"><span class="preview-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="preview-url" id="preview-url">${esc(previewUrlFor(mode, app))}</span><span class="preview-badge">本地预览</span></div>
+          <div class="preview-shell-bar"><b>订单中心</b><span>业务基座</span><span class="preview-shell-route">/apps/${esc(app.app)}</span><span class="preview-shell-user">张明</span></div>
+          <div class="preview-viewport"><iframe id="preview-app" title="${esc(app.title)} 预览" sandbox="allow-scripts" srcdoc="${esc(app.html)}"></iframe></div>
+        </div>
+      </div>`;
+    } else if (status === 'building') {
+      body = `<div class="preview-stage"><div class="preview-stage-head"><span class="preview-spinner" aria-hidden="true"></span><b>正在构建预览沙箱</b><span>${esc(task.id)} · head ${esc(headSha)}</span></div><p class="preview-stage-copy">从 run 快照 hydrate，构建 web + server，启动后做健康检查；完成后自动打开。</p><pre class="preview-log">${esc(preview.buildLog.join('\n'))}</pre></div>`;
+    } else if (status === 'error') {
+      body = `<div class="preview-stage preview-stage-error" role="alert"><div class="preview-stage-head">${icon('alert', 16)}<b>预览构建失败</b><span>${esc(preview.error)}</span></div><pre class="preview-log">${esc(preview.buildLog.join('\n'))}</pre><div class="preview-stage-actions"><button class="btn btn-primary btn-sm" type="button" data-action="preview-rebuild" data-id="${task.id}">重新构建</button><button class="btn btn-outline btn-sm" type="button" data-action="preview-close">关闭</button></div></div>`;
+    } else if (status === 'closed') {
+      body = `<div class="preview-stage preview-stage-closed"><div class="preview-stage-head">${icon('x', 16)}<b>预览已关闭</b><span>${esc(previewReasonLabel(preview.reason))}</span></div><p class="preview-stage-copy">沙箱已销毁，URL 已失效。重新打开会从 run 快照重新构建（冷启动 30–120 秒）。</p><button class="btn btn-primary" type="button" data-action="preview-reopen" data-id="${task.id}">${icon('play', 14)} 重新打开</button></div>`;
+    } else {
+      body = `<div class="preview-stage"><div class="preview-stage-head">${icon('play', 16)}<b>预览未打开</b><span>${esc(task.id)}</span></div><p class="preview-stage-copy">${meta.ready ? '打开后会在独立预览沙箱中构建并启动当前任务的代码；空闲 30 分钟、最长 8 小时、退出登录自动关闭。' : '任务仍在执行，预览会话就绪后可打开。'}</p>${meta.ready ? `<button class="btn btn-primary" type="button" data-action="start-task-preview" data-id="${task.id}">${icon('play', 14)} 打开预览</button>` : '<span class="tag">预览准备中</span>'}</div>`;
+    }
+    return `<div class="preview-page" data-task-id="${esc(task.id)}">
+      <button class="task-back" type="button" data-action="back-task-detail" data-id="${esc(task.id)}">← 返回任务</button>
+      <div class="preview-head">
+        <div class="preview-title-row"><h1>${esc(app.title)}</h1>${pill(task.status)}${previewStatusPill(status)}<span class="tag">${esc(task.id)}</span><span class="tag">${esc(task.requirementId || '')}</span></div>
+        <div class="preview-meta"><span>${icon('git', 12)} ${esc(app.app)} · head ${esc(headSha)}</span><span>${icon('server', 12)} ${meta.live ? 'dev server' : '生产构建'}</span><span>${icon('shield', 12)} seed 数据 · 无 test/prod 写入</span><span class="preview-countdown" id="preview-countdown">${esc(countdownText)}</span></div>
+        <div class="preview-actions">${actionButtons.join('')}</div>
+      </div>
+      <span class="sr-only" role="status" aria-live="polite">${esc(statusText)}</span>
+      ${staleBanner}
+      ${body}
+    </div>`;
+  }
+
+  function renderGenericPreviewApp(task) {
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(task.title)}</title><style>
+      body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:#f5f7f8; color:#162b2b; }
+      header { padding:16px 22px; background:#163b3a; color:#ecfdf5; font-weight:700; }
+      main { max-width:900px; margin:0 auto; padding:28px 22px; }
+      h1 { margin:0 0 8px; font-size:24px; } p { color:#62777a; line-height:1.7; }
+      .card { margin-top:18px; padding:20px; border:1px solid #d9e3e3; border-radius:14px; background:#fff; }
+      .tag { display:inline-block; padding:3px 9px; border-radius:999px; background:#e6f4f1; color:#0f766e; font-size:11px; }
+    </style></head><body><header>AI DevOps · 预览</header><main><span class="tag">seed 数据</span><h1>${esc(task.title)}</h1><p>${esc(task.summary || '当前任务产出的可运行应用预览。')}</p><div class="card"><b>预览应用</b><p>这是 ${esc(task.id)} 的本地运行效果；数据为 seed，重建即重置。</p></div></main></body></html>`;
+  }
+
+  function renderOrderStatePreview() {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单状态机 · OrderFlow</title>
+<style>
+  :root { --ink:#102a2a; --muted:#62777a; --line:#d9e3e3; --bg:#f3f6f6; --card:#ffffff; --accent:#0f766e; --accent-soft:#e6f4f1; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  button { font-family:inherit; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; background:var(--ink); color:#ecfdf5; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.2px; }
+  .brand-dot { width:26px; height:26px; border-radius:8px; background:#14b8a6; display:grid; place-items:center; color:#042f2e; font-size:13px; font-weight:800; }
+  .nav { display:flex; gap:4px; }
+  .nav button { border:0; background:transparent; color:#b7d6d2; padding:7px 11px; border-radius:7px; font-size:12px; cursor:pointer; }
+  .nav button.active, .nav button:hover { background:#134e4a; color:#ecfdf5; }
+  .user { display:flex; align-items:center; gap:8px; font-size:12px; color:#b7d6d2; }
+  .avatar { width:26px; height:26px; border-radius:50%; background:#14b8a6; color:#042f2e; display:grid; place-items:center; font-weight:700; font-size:11px; }
+  .page { max-width:1180px; margin:0 auto; padding:24px 22px 40px; }
+  .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:23px; letter-spacing:-.3px; }
+  .sub { margin-top:5px; color:var(--muted); font-size:12px; }
+  .primary { border:0; border-radius:8px; background:var(--accent); color:#fff; padding:9px 13px; font-size:12px; font-weight:600; cursor:pointer; }
+  .primary:hover { background:#0d625c; }
+  .ghost { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; padding:8px 12px; font-size:12px; cursor:pointer; }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:18px 0; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .stat span { color:var(--muted); font-size:11px; }
+  .stat b { display:block; margin-top:6px; font-size:24px; letter-spacing:-.5px; }
+  .stat small { color:var(--muted); font-size:11px; }
+  .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr); gap:14px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:15px 17px; border-bottom:1px solid var(--line); }
+  .card-head b { font-size:13px; }
+  .card-head span { color:var(--muted); font-size:11px; }
+  .flow { display:flex; align-items:center; gap:0; padding:26px 18px; overflow:auto; }
+  .state-node { flex:0 0 auto; min-width:74px; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px; padding:12px 9px; font-size:11.5px; cursor:pointer; text-align:center; }
+  .state-node b { display:block; font-size:12px; }
+  .state-node small { display:block; margin-top:4px; color:var(--muted); font-size:10px; }
+  .state-node:hover, .state-node.active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .flow-arrow { flex:0 0 auto; width:26px; text-align:center; color:#94aaa8; font-size:14px; }
+  .branch { display:flex; flex-direction:column; gap:6px; padding:0 18px 20px; }
+  .branch-label { color:var(--muted); font-size:10.5px; }
+  .branch-node { align-self:flex-start; border:1px dashed #f0c38a; background:#fff8ed; color:var(--warn); border-radius:8px; padding:7px 10px; font-size:11px; cursor:pointer; }
+  .detail { padding:16px; }
+  .detail h3 { margin:0 0 4px; font-size:14px; }
+  .detail p { margin:0; color:var(--muted); font-size:11.5px; line-height:1.7; }
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .detail-item { border:1px solid var(--line); border-radius:9px; padding:9px 10px; }
+  .detail-item span { display:block; color:var(--muted); font-size:10px; }
+  .detail-item b { display:block; margin-top:4px; font-size:13px; }
+  .order-list { margin-top:14px; }
+  .order-row { display:grid; grid-template-columns:1.1fr .9fr .8fr .7fr; gap:8px; padding:10px 17px; border-top:1px solid #edf2f2; font-size:11.5px; align-items:center; }
+  .order-row:first-child { border-top:0; }
+  .order-row span { color:var(--muted); }
+  .order-row b { font-weight:600; }
+  .pill { display:inline-flex; width:max-content; border-radius:999px; padding:2px 8px; font-size:10px; }
+  .pill.ok { background:#e8f7f2; color:#067647; }
+  .pill.warn { background:#fff4e5; color:#b54708; }
+  .pill.bad { background:#fee4e2; color:#b42318; }
+  .footer-note { margin-top:14px; color:var(--muted); font-size:10.5px; }
+  @media (max-width: 760px) {
+    .topbar { padding:12px 14px; flex-wrap:wrap; }
+    .nav { order:3; width:100%; overflow:auto; }
+    .page { padding:18px 14px 30px; }
+    .stats { grid-template-columns:1fr; }
+    .layout { grid-template-columns:1fr; }
+    .flow { padding:18px 12px; }
+    .order-row { grid-template-columns:1.1fr .8fr .8fr; }
+    .order-row span:last-child { display:none; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot">O</span> OrderFlow</div>
+    <nav class="nav"><button class="active">履约看板</button><button>状态机</button><button>异常单</button></nav>
+    <div class="user"><span class="avatar">张</span> 张明 · 订单中心</div>
+  </header>
+  <main class="page">
+    <div class="page-head">
+      <div><h1>订单状态机可视化</h1><div class="sub">RQ-111 · 订单履约状态机 · 最近 24 小时</div></div>
+      <div style="display:flex;gap:8px;"><button class="ghost" id="refresh-btn">刷新数据</button><button class="primary" id="exception-btn">查看异常单</button></div>
+    </div>
+    <section class="stats">
+      <div class="stat"><span>进行中订单</span><b>128</b><small>较昨日 +12.4%</small></div>
+      <div class="stat"><span>异常单</span><b style="color:var(--warn);">6</b><small>需要人工处理 2 单</small></div>
+      <div class="stat"><span>今日完成</span><b>342</b><small>履约时效 96.8%</small></div>
+    </section>
+    <section class="layout">
+      <div class="card">
+        <div class="card-head"><b>状态流转</b><span>点击节点查看详情</span></div>
+        <div class="flow">
+          <button class="state-node active" data-node="created"><b>创建</b><small>CREATED</small></button><span class="flow-arrow">→</span>
+          <button class="state-node" data-node="paid"><b>已支付</b><small>PAID</small></button><span class="flow-arrow">→</span>
+          <button class="state-node" data-node="picked"><b>已拣货</b><small>PICKED</small></button><span class="flow-arrow">→</span>
+          <button class="state-node" data-node="shipped"><b>已发货</b><small>SHIPPED</small></button><span class="flow-arrow">→</span>
+          <button class="state-node" data-node="delivered"><b>已签收</b><small>DELIVERED</small></button>
+        </div>
+        <div class="branch"><span class="branch-label">异常分支</span><button class="branch-node" data-node="exception">履约超时 / 承运商异常 / 仓库缺货 → EXCEPTION</button></div>
+      </div>
+      <aside class="card detail">
+        <div class="card-head" style="margin:-16px -16px 14px;border-bottom:1px solid var(--line);"><b>节点详情</b><span id="node-code">CREATED</span></div>
+        <h3 id="node-title">创建订单</h3>
+        <p id="node-desc">订单创建后进入履约队列，等待支付确认。超过 30 分钟未支付会进入异常分支。</p>
+        <div class="detail-grid">
+          <div class="detail-item"><span>当前订单</span><b id="node-orders">42 单</b></div>
+          <div class="detail-item"><span>平均停留</span><b id="node-duration">2m 10s</b></div>
+          <div class="detail-item"><span>超时阈值</span><b>30 分钟</b></div>
+          <div class="detail-item"><span>最近变更</span><b>今天 09:42</b></div>
+        </div>
+        <div class="footer-note">数据来自预览 seed · 只读，不影响 test / prod。</div>
+      </aside>
+    </section>
+    <section class="card order-list">
+      <div class="card-head"><b>最近订单</b><span>展示 4 条</span></div>
+      <div class="order-row"><b>ORD-20261126-0182</b><span>华东仓 · 顺丰</span><span class="pill ok">已发货</span><span>10:21</span></div>
+      <div class="order-row"><b>ORD-20261126-0179</b><span>华南仓 · 京东</span><span class="pill warn">已拣货</span><span>10:18</span></div>
+      <div class="order-row"><b>ORD-20261126-0176</b><span>华北仓 · 中通</span><span class="pill bad">异常</span><span>10:12</span></div>
+      <div class="order-row"><b>ORD-20261126-0171</b><span>华东仓 · 顺丰</span><span class="pill ok">已签收</span><span>10:05</span></div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      var data = {
+        created: { code: 'CREATED', title: '创建订单', desc: '订单创建后进入履约队列，等待支付确认。超过 30 分钟未支付会进入异常分支。', orders: '42 单', duration: '2m 10s' },
+        paid: { code: 'PAID', title: '已支付', desc: '支付成功后生成拣货任务，按仓库与承运商路由到履约节点。', orders: '31 单', duration: '4m 08s' },
+        picked: { code: 'PICKED', title: '已拣货', desc: '仓库完成拣货并等待承运商揽收；超过 2 小时未揽收触发预警。', orders: '18 单', duration: '6m 42s' },
+        shipped: { code: 'SHIPPED', title: '已发货', desc: '承运商已揽收，进入在途状态；异常物流会进入异常分支。', orders: '27 单', duration: '8m 15s' },
+        delivered: { code: 'DELIVERED', title: '已签收', desc: '订单完成履约，写入履约时效指标并归档。', orders: '342 单', duration: '1m 02s' },
+        exception: { code: 'EXCEPTION', title: '异常单', desc: '超时、承运商异常或仓库缺货统一进入异常状态，由自动分派任务处理。', orders: '6 单', duration: '12m 30s' }
+      };
+      var nodes = document.querySelectorAll('[data-node]');
+      var title = document.getElementById('node-title');
+      var desc = document.getElementById('node-desc');
+      var code = document.getElementById('node-code');
+      var orders = document.getElementById('node-orders');
+      var duration = document.getElementById('node-duration');
+      nodes.forEach(function (node) {
+        node.addEventListener('click', function () {
+          var item = data[node.getAttribute('data-node')];
+          if (!item) return;
+          nodes.forEach(function (other) { other.classList.remove('active'); });
+          node.classList.add('active');
+          title.textContent = item.title;
+          desc.textContent = item.desc;
+          code.textContent = item.code;
+          orders.textContent = item.orders;
+          duration.textContent = item.duration;
+          if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+        });
+      });
+      document.getElementById('refresh-btn').addEventListener('click', function () {
+        this.textContent = '已刷新 10:' + String(new Date().getMinutes()).padStart(2, '0');
+      });
+      document.getElementById('exception-btn').addEventListener('click', function () {
+        this.textContent = '异常单 6 条';
+      });
+      document.addEventListener('click', function () {
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+      document.addEventListener('keydown', function () {
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+    })();
+  </script>
+</body>
+</html>`;
+  }
+
+  function renderWorkerHealthPreview() {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Worker · 运行健康</title>
+<style>
+  :root { --ink:#16233a; --muted:#667085; --line:#dbe2ea; --bg:#f4f6f9; --card:#fff; --accent:#1d4ed8; --warn:#b54708; --ok:#067647; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  button { font-family:inherit; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 22px; background:#101828; color:#f8fafc; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:700; }
+  .brand-dot { width:26px; height:26px; border-radius:8px; background:#60a5fa; color:#0b1220; display:grid; place-items:center; font-weight:800; font-size:12px; }
+  .top-meta { display:flex; align-items:center; gap:10px; color:#cbd5e1; font-size:11.5px; }
+  .badge { border:1px solid #334155; border-radius:999px; padding:3px 9px; color:#93c5fd; }
+  .page { max-width:1160px; margin:0 auto; padding:24px 22px 40px; }
+  .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:23px; letter-spacing:-.3px; }
+  .sub { margin-top:5px; color:var(--muted); font-size:12px; }
+  .primary { border:0; border-radius:8px; background:var(--accent); color:#fff; padding:9px 13px; font-size:12px; font-weight:600; cursor:pointer; }
+  .ghost { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; padding:8px 12px; font-size:12px; cursor:pointer; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:18px 0; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .stat span { color:var(--muted); font-size:11px; }
+  .stat b { display:block; margin-top:6px; font-size:23px; letter-spacing:-.5px; }
+  .stat small { color:var(--muted); font-size:10.5px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(300px,.8fr); gap:14px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; padding:15px 17px; border-bottom:1px solid var(--line); }
+  .card-head b { font-size:13px; }
+  .card-head span { color:var(--muted); font-size:11px; }
+  .chart { display:flex; align-items:flex-end; gap:8px; height:190px; padding:22px 18px 10px; }
+  .bar { flex:1; min-width:12px; border-radius:6px 6px 0 0; background:#dbeafe; position:relative; }
+  .bar.hot { background:#f59e0b; }
+  .bar.hot2 { background:#ef4444; }
+  .bar span { position:absolute; left:50%; bottom:-20px; transform:translateX(-50%); color:var(--muted); font-size:9px; white-space:nowrap; }
+  .chart-foot { padding:4px 18px 16px; color:var(--muted); font-size:10.5px; }
+  .job { display:grid; grid-template-columns:1.1fr .9fr .8fr; gap:8px; padding:10px 17px; border-top:1px solid #edf1f5; font-size:11.5px; align-items:center; }
+  .job:first-child { border-top:0; }
+  .job b { font-weight:600; }
+  .job span { color:var(--muted); }
+  .pill { display:inline-flex; width:max-content; border-radius:999px; padding:2px 8px; font-size:10px; }
+  .pill.ok { background:#e8f7f2; color:var(--ok); }
+  .pill.warn { background:#fff4e5; color:var(--warn); }
+  .pill.bad { background:#fee4e2; color:#b42318; }
+  .fix { padding:16px; }
+  .fix h3 { margin:0 0 5px; font-size:14px; }
+  .fix p { margin:0; color:var(--muted); font-size:11.5px; line-height:1.7; }
+  .fix-list { margin:12px 0 0; padding:0; list-style:none; }
+  .fix-list li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid #edf1f5; font-size:11.5px; }
+  .fix-list li:first-child { border-top:0; }
+  .footer-note { margin-top:14px; color:var(--muted); font-size:10.5px; }
+  @media (max-width: 760px) {
+    .topbar { padding:12px 14px; flex-wrap:wrap; }
+    .page { padding:18px 14px 30px; }
+    .stats { grid-template-columns:1fr 1fr; }
+    .grid { grid-template-columns:1fr; }
+    .chart { height:150px; }
+    .job { grid-template-columns:1.1fr .8fr; }
+    .job span:last-child { display:none; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot">W</span> Worker Ops</div>
+    <div class="top-meta"><span class="badge">修复验证 · MR !132</span><span>prod 已回滚 · 当前预览为修复分支</span></div>
+  </header>
+  <main class="page">
+    <div class="page-head">
+      <div><h1>Order Worker 运行健康</h1><div class="sub">order-worker · 最近 24 小时 · 修复验证</div></div>
+      <div style="display:flex;gap:8px;"><button class="ghost" id="refresh-btn">重新检查</button><button class="primary" id="verify-btn">查看验证报告</button></div>
+    </div>
+    <section class="stats">
+      <div class="stat"><span>错误率</span><b style="color:var(--warn);">0.8%</b><small>prod 回滚前 6.8%</small></div>
+      <div class="stat"><span>队列积压</span><b>1.2k</b><small>较峰值 -38%</small></div>
+      <div class="stat"><span>重试次数</span><b>24</b><small>全部成功</small></div>
+      <div class="stat"><span>p95 延迟</span><b>180ms</b><small>SLO 300ms</small></div>
+    </section>
+    <section class="grid">
+      <div class="card">
+        <div class="card-head"><b>错误率趋势</b><span>修复分支 · 每 2 小时</span></div>
+        <div class="chart">
+          <div class="bar" style="height:28%"><span>00</span></div>
+          <div class="bar" style="height:36%"><span>02</span></div>
+          <div class="bar hot" style="height:64%"><span>04</span></div>
+          <div class="bar hot2" style="height:92%"><span>06</span></div>
+          <div class="bar hot" style="height:58%"><span>08</span></div>
+          <div class="bar" style="height:30%"><span>10</span></div>
+          <div class="bar" style="height:18%"><span>12</span></div>
+          <div class="bar" style="height:14%"><span>14</span></div>
+        </div>
+        <div class="chart-foot">06:00 错误率达到 6.8%，触发 prod 回滚；修复分支重试后回落到 0.8%。</div>
+      </div>
+      <aside class="card fix">
+        <div class="card-head" style="margin:-16px -16px 14px;border-bottom:1px solid var(--line);"><b>修复内容</b><span>MR !132</span></div>
+        <h3>启动顺序与迁移锁</h3>
+        <p>补充数据库迁移锁重试与就绪探针，避免 worker 启动时因锁等待被判定失败。</p>
+        <ul class="fix-list">
+          <li><span>迁移锁重试</span><b>3 次 · 退避</b></li>
+          <li><span>就绪探针</span><b>failureThreshold 6</b></li>
+          <li><span>单测</span><b style="color:var(--ok);">24/24 通过</b></li>
+          <li><span>预览 smoke</span><b style="color:var(--ok);">通过</b></li>
+        </ul>
+        <div class="footer-note">数据来自预览 seed · 只读，不影响 test / prod。</div>
+      </aside>
+    </section>
+    <section class="card">
+      <div class="card-head"><b>最近任务</b><span>展示 4 条</span></div>
+      <div class="job"><b>order-worker-7d9f</b><span>迁移锁等待</span><span class="pill warn">重试成功</span></div>
+      <div class="job"><b>order-worker-2k4m</b><span>正常处理</span><span class="pill ok">成功</span></div>
+      <div class="job"><b>order-worker-9x1p</b><span>错误率异常</span><span class="pill bad">已回滚</span></div>
+      <div class="job"><b>order-worker-5b2c</b><span>正常处理</span><span class="pill ok">成功</span></div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      document.getElementById('refresh-btn').addEventListener('click', function () {
+        this.textContent = '已检查 10:' + String(new Date().getMinutes()).padStart(2, '0');
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+      document.getElementById('verify-btn').addEventListener('click', function () {
+        this.textContent = '验证报告已打开';
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+      document.addEventListener('click', function () {
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+      document.addEventListener('keydown', function () {
+        if (window.parent !== window) window.parent.postMessage({ type: 'preview-activity' }, '*');
+      });
+    })();
+  </script>
+</body>
+</html>`;
   }
 
   function renderTaskFileTree(files, taskId) {
@@ -2457,7 +3458,7 @@ func Next(state State, picked bool) State {
   function renderTaskMessage(event, task) {
     const isUser = event.role === 'user';
     return `<div class="task-message ${isUser ? 'user' : ''}">
-      ${isUser ? avatar('张明', '#2563eb', true) : `<span class="task-agent-avatar">${icon('bot', 14)}</span>`}
+      ${isUser ? avatar('张明', '#175cd3', true) : `<span class="task-agent-avatar">${icon('bot', 14)}</span>`}
       <div class="task-message-body"><div class="task-message-name">${isUser ? '张明' : esc(task.agent)} <span>${esc(event.time || '')}</span></div><div class="task-message-bubble">${esc(event.content)}</div></div>
     </div>`;
   }
@@ -2604,6 +3605,11 @@ func Next(state State, picked bool) State {
 
   function openMrPage(repoId, mrId) {
     state.repoTab = 'mrs';
+    state.mrTab = 'overview';
+    state.mrDetailId = null;
+    state.mrLoad = { key: null, status: 'idle', error: null, fetchedAt: null, seq: 0, promise: null };
+    state.mrData = null;
+    state.mrLineComposer = null;
     navigate(`#/code/${encodeURIComponent(repoId)}/mrs/${encodeURIComponent(mrId.replace(/^!/, ''))}`);
   }
 
@@ -2648,6 +3654,7 @@ func Next(state State, picked bool) State {
     task.updated = nowTime();
     task._events.push({ type: 'system', time: nowTime(), content: '用户重新执行任务，恢复 Agent worker。' });
     task._visibleEvents = task._events.length;
+    markPreviewStaleForTask(task.id);
     audit('重新执行 Agent 任务', task.id, '成功', { after: { status: '运行中' } });
     renderMain();
     toast('任务已重新开始执行。', 'info', '重新执行中');
@@ -2675,7 +3682,7 @@ func Next(state State, picked bool) State {
       <div class="grid grid-2">${repos.map((repo) => `<section class="card repo-card" data-action="open-repo" data-id="${repo.id}" tabindex="0" role="button">
         <div class="card-body" style="padding:16px;">
           <div class="flex" style="align-items:flex-start;gap:10px;">
-            <div class="side-icon" style="width:36px;height:36px;border-radius:10px;background:#eff6ff;color:#2563eb;">${icon('git', 18)}</div>
+            <div class="icon-tile">${icon('git', 18)}</div>
             <div style="min-width:0;"><div class="card-title">${esc(repo.name)} <span class="tag">${esc(repo.visibility)}</span></div><div class="card-sub">${esc(repo.path)} · ${esc(repo.lang)}</div></div>
             <span class="muted" style="margin-left:auto;">→</span>
           </div>
@@ -2686,7 +3693,7 @@ func Next(state State, picked bool) State {
             <div class="meta-item"><div class="meta-label">最近提交</div><div class="meta-value" style="font-family:var(--mono);font-size:10.5px;">${esc(repo.lastCommit)}</div></div>
             <div class="meta-item" style="grid-column:1/-1;"><div class="meta-label">提交说明</div><div class="meta-value">${esc(repo.lastMsg)}</div></div>
           </div>
-          <div class="flex" style="margin-top:12px;color:#8da0b5;font-size:10.5px;">
+          <div class="flex" style="margin-top:12px;color:var(--faint);font-size:10.5px;">
             <span>${icon('file', 12)} ${repo.docs} 篇文档</span><span>${icon('layers', 12)} ${repo.mrs} 个 MR</span><span style="margin-left:auto;">更新 ${esc(repo.updated)}</span>
           </div>
           <div class="btn-row" style="margin-top:12px;">
@@ -2748,19 +3755,19 @@ func Next(state State, picked bool) State {
     if (!repo) return `<div class="empty"><div class="empty-icon">${icon('git', 30)}</div><h2>仓库不存在</h2><p>该仓库可能已被删除或链接已失效。</p><button class="btn btn-primary" type="button" data-action="back-repo-list">返回代码仓</button></div>`;
     const project = projectById(repo.projectId);
     const mrs = MRS.filter((mr) => mr.repoId === repo.id);
-    const tab = ['code', 'mrs', 'settings'].includes(state.repoTab) ? state.repoTab : 'code';
+    const tab = ['code', 'mrs'].includes(state.repoTab) ? state.repoTab : 'code';
     state.repoTab = tab;
     return `<div class="repo-detail">
       <button class="task-back" type="button" data-action="back-repo-list">← 返回代码仓</button>
       <div class="repo-header">
         <div class="repo-title-row"><span class="repo-owner">${esc(project?.name || '')} /</span><h1>${esc(repo.name)}</h1><span class="tag">${esc(repo.visibility)}</span></div>
         <p class="repo-desc">${esc(repo.description)}</p>
-        <div class="repo-meta"><span>${icon('git', 12)} ${esc(repo.path)}</span><span>${icon('layers', 12)} 默认分支 ${esc(repo.defaultBranch)}</span><span>${icon('clock', 12)} 更新 ${esc(repo.updated)}</span><button class="btn btn-outline btn-sm" type="button" data-action="toast" data-msg="已复制克隆地址">复制克隆地址</button></div>
+        <div class="repo-meta"><span>${icon('git', 12)} ${esc(repo.path)}</span><span>${icon('layers', 12)} 默认分支 ${esc(repo.defaultBranch)}</span><span>${icon('clock', 12)} 更新 ${esc(repo.updated)}</span><button class="btn btn-outline btn-sm" type="button" data-action="toast" data-msg="已复制克隆地址">复制克隆地址</button><button class="btn btn-outline btn-sm" type="button" data-action="toast" data-msg="演示环境：仓库设置、分支保护与 Wiki/Release 请在 Gitea 中管理">${icon('external', 13)} 在 Gitea 中管理</button></div>
       </div>
       <div class="tabs repo-tabs">
-        ${[{ id: 'code', label: '代码' }, { id: 'mrs', label: `合并请求 ${mrs.length}` }, { id: 'settings', label: '配置' }].map((item) => `<button class="tab ${tab === item.id ? 'active' : ''}" type="button" data-action="repo-tab" data-tab="${item.id}">${item.label}</button>`).join('')}
+        ${[{ id: 'code', label: '代码' }, { id: 'mrs', label: `合并请求 ${mrs.length}` }].map((item) => `<button class="tab ${tab === item.id ? 'active' : ''}" type="button" data-action="repo-tab" data-tab="${item.id}">${item.label}</button>`).join('')}
       </div>
-      ${tab === 'code' ? renderRepoCodeTab(repo) : tab === 'mrs' ? renderRepoMrsTab(repo, mrs) : renderRepoSettingsTab(repo)}
+      ${tab === 'code' ? renderRepoCodeTab(repo) : renderRepoMrsTab(repo, mrs)}
     </div>`;
   }
 
@@ -2780,57 +3787,482 @@ func Next(state State, picked bool) State {
     </div></section>`;
   }
 
-  function renderRepoSettingsTab(repo) {
-    return `<section class="card"><div class="card-body">
-      <form data-form="repo-settings" class="repo-settings-form">
-        <input type="hidden" name="repoId" value="${repo.id}">
-        <div class="field"><label for="repo-setting-name">仓库名称</label><input id="repo-setting-name" name="name" class="input" value="${esc(repo.name)}" required maxlength="60"></div>
-        <div class="field"><label for="repo-setting-desc">仓库描述</label><textarea id="repo-setting-desc" name="description" class="textarea" rows="3" maxlength="200">${esc(repo.description)}</textarea></div>
-        <div class="field-row">
-          <div class="field"><label for="repo-setting-branch">默认分支</label><select id="repo-setting-branch" name="defaultBranch" class="select">${repoBranches(repo).map((branch) => `<option value="${esc(branch)}" ${branch === repo.defaultBranch ? 'selected' : ''}>${esc(branch)}</option>`).join('')}</select></div>
-          <div class="field"><label for="repo-setting-visibility">可见性</label><select id="repo-setting-visibility" name="visibility" class="select">${['私有', '公开'].map((item) => `<option value="${item}" ${item === repo.visibility ? 'selected' : ''}>${item}</option>`).join('')}</select></div>
-        </div>
-        <div class="form-hint">配置保存在浏览器内存；名称变更会同步更新仓库路径。</div>
-        <div class="btn-row" style="justify-content:flex-end;margin-top:16px;"><button class="btn btn-primary" type="submit">保存配置</button></div>
-      </form>
+  /* ---------------- mock SCM BFF: async reads/writes with latency and error injection ---------------- */
+
+  function formatClock(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+
+  const mrRouteKey = (repoId, mrNumber) => `${repoId}::${String(mrNumber)}`;
+
+  function reviewList(mr) {
+    return (mr.reviews || []).filter((review) => !review.dismissed);
+  }
+  function approvalsOf(mr) {
+    return reviewList(mr).filter((review) => review.event === 'APPROVED');
+  }
+  function unresolvedChangesOf(mr) {
+    return reviewList(mr).find((review) => review.event === 'REQUEST_CHANGES') || null;
+  }
+  function currentUserReviewOf(mr) {
+    return reviewList(mr).filter((review) => review.author === CURRENT_USER).slice(-1)[0] || null;
+  }
+
+  function computeMrReadiness(mr) {
+    const blockers = [];
+    if (mr.status === '已合并') blockers.push({ code: 'merged', label: '已合并', detail: '该 MR 已经合并' });
+    if (mr.conflict) blockers.push({ code: 'conflict', label: '存在合并冲突', detail: '请先更新分支并解决冲突' });
+    const approvals = approvalsOf(mr).length;
+    if (approvals < 1) blockers.push({ code: 'approvals', label: '至少需要 1 个人类批准', detail: `当前 ${approvals}/1` });
+    const changes = unresolvedChangesOf(mr);
+    if (changes) blockers.push({ code: 'changes_requested', label: '有未解决的修改请求', detail: `${changes.author}：${changes.body || '请求修改'}` });
+    const failing = (mr.checks || []).filter((check) => check.name !== 'review' && check.status !== '成功');
+    if (failing.length) blockers.push({ code: 'checks', label: '流水线检查未全部通过', detail: failing.map((check) => `${check.name} ${check.status}`).join('、') });
+    return { ready: blockers.length === 0, blockers, approvals, requiredApprovals: 1 };
+  }
+
+  const mockBff = (() => {
+    const failures = new Map();
+    let seq = 9000;
+    const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fail = (code, message, details) => {
+      const error = new Error(message);
+      error.code = code;
+      error.details = details;
+      return error;
+    };
+    const findMr = (repoId, id) => {
+      const mr = MRS.find((item) => item.repoId === repoId && item.id === id);
+      if (!mr) throw fail('MR_NOT_FOUND', '合并请求不存在或无权访问');
+      return mr;
+    };
+    const maybeFail = (op) => {
+      const next = failures.get(op);
+      if (!next) return;
+      failures.delete(op);
+      throw fail(next.code, next.message);
+    };
+    const addReview = (mr, event, body) => {
+      const review = { id: `RV-${++seq}`, author: CURRENT_USER, event, body, time: nowTime(), commit: mr.headSha || '', dismissed: false };
+      mr.reviews = mr.reviews || [];
+      mr.reviews.push(review);
+      mr.comments.push({
+        id: `MC-${++seq}`,
+        author: CURRENT_USER,
+        time: nowTime(),
+        kind: 'review-summary',
+        event,
+        content: event === 'APPROVED' ? '批准了本次变更。' : event === 'DISMISSED' ? '撤回了修改请求。' : body
+      });
+      return review;
+    };
+    return {
+      readiness: computeMrReadiness,
+      approvals: approvalsOf,
+      unresolvedChanges: unresolvedChangesOf,
+      currentUserReview: currentUserReviewOf,
+      failNext(op, code = 'MOCK_ERROR', message = '模拟的 Gitea 错误') { failures.set(op, { code, message }); },
+      reset() { failures.clear(); },
+      getMr(repoId, id) {
+        return later(320 + Math.round(Math.random() * 260)).then(() => {
+          maybeFail('getMr');
+          const mr = findMr(repoId, id);
+          return { mr, fetchedAt: Date.now(), headSha: mr.headSha || '', readiness: computeMrReadiness(mr) };
+        });
+      },
+      postComment(repoId, id, content) {
+        return later(240).then(() => {
+          maybeFail('postComment');
+          const mr = findMr(repoId, id);
+          const comment = { id: `MC-${++seq}`, author: CURRENT_USER, time: nowTime(), kind: 'comment', content };
+          mr.comments.push(comment);
+          mr.updated = nowTime();
+          return comment;
+        });
+      },
+      addLineComment(repoId, id, payload) {
+        return later(260).then(() => {
+          maybeFail('addLineComment');
+          const mr = findMr(repoId, id);
+          const comment = {
+            id: `MC-${++seq}`,
+            author: CURRENT_USER,
+            time: nowTime(),
+            kind: 'review',
+            file: payload.path,
+            side: payload.side,
+            line: Number(payload.line),
+            commit: payload.sha || mr.headSha,
+            code: payload.code || '',
+            content: payload.body
+          };
+          mr.comments.push(comment);
+          mr.updated = nowTime();
+          return comment;
+        });
+      },
+      submitReview(repoId, id, payload) {
+        return later(300).then(() => {
+          maybeFail('submitReview');
+          const mr = findMr(repoId, id);
+          if (payload.event === 'APPROVED' && approvalsOf(mr).some((review) => review.author === CURRENT_USER)) {
+            throw fail('ALREADY_APPROVED', '你已经批准过该合并请求');
+          }
+          if (payload.event === 'REQUEST_CHANGES' && unresolvedChangesOf(mr)) {
+            throw fail('ALREADY_CHANGES', '已有未解决的修改请求');
+          }
+          if (payload.event === 'REQUEST_CHANGES' && !String(payload.body || '').trim()) {
+            throw fail('BODY_REQUIRED', '请求修改必须填写说明');
+          }
+          const review = addReview(mr, payload.event, String(payload.body || '').trim());
+          if (payload.event === 'APPROVED') {
+            mr.status = '已批准';
+            const check = mr.checks.find((item) => item.name === 'review');
+            if (check) check.status = '成功';
+          } else if (payload.event === 'REQUEST_CHANGES') {
+            mr.status = '待修改';
+            const check = mr.checks.find((item) => item.name === 'review');
+            if (check) check.status = '待处理';
+          }
+          mr.updated = nowTime();
+          return review;
+        });
+      },
+      dismissChanges(repoId, id) {
+        return later(260).then(() => {
+          maybeFail('dismissChanges');
+          const mr = findMr(repoId, id);
+          const review = unresolvedChangesOf(mr);
+          if (!review) throw fail('NO_CHANGES', '没有可撤回的修改请求');
+          if (review.author !== CURRENT_USER) throw fail('FORBIDDEN', '只有提出修改请求的人可以撤回（生产环境由 Gitea repo admin 操作）');
+          review.dismissed = true;
+          mr.status = '待评审';
+          const check = mr.checks.find((item) => item.name === 'review');
+          if (check) check.status = '待处理';
+          mr.comments.push({ id: `MC-${++seq}`, author: CURRENT_USER, time: nowTime(), kind: 'review-summary', event: 'DISMISSED', content: '撤回了修改请求。' });
+          mr.updated = nowTime();
+          return review;
+        });
+      },
+      mergeMr(repoId, id, payload) {
+        return later(360).then(() => {
+          maybeFail('mergeMr');
+          const mr = findMr(repoId, id);
+          const readiness = computeMrReadiness(mr);
+          if (!readiness.ready) throw fail('MERGE_BLOCKED', '合并被阻断', readiness.blockers);
+          mr.status = '已合并';
+          mr.mergedAt = nowTime();
+          mr.mergeMethod = payload.method || 'squash';
+          mr.deleteBranch = payload.deleteBranch !== false;
+          mr.mergeMessage = String(payload.message || '');
+          mr.updated = nowTime();
+          const check = mr.checks.find((item) => item.name === 'review');
+          if (check) check.status = '成功';
+          return mr;
+        });
+      }
+    };
+  })();
+  window.__mockBff = mockBff;
+
+  function ensureMrLoaded(repoId, mrNumber, options = {}) {
+    const key = mrRouteKey(repoId, mrNumber);
+    const current = state.mrLoad || {};
+    if (!options.refresh && current.key === key && current.status === 'ready' && state.mrData) return Promise.resolve(state.mrData);
+    if (!options.refresh && current.key === key && current.status === 'loading' && current.promise) return current.promise;
+    const seq = ++state.mrRequestSeq;
+    state.mrData = null;
+    state.mrLoad = { key, status: 'loading', error: null, fetchedAt: current.key === key ? current.fetchedAt : null, seq, promise: null };
+    const promise = mockBff.getMr(repoId, `!${mrNumber}`).then((data) => {
+      if (seq !== state.mrRequestSeq) return null;
+      state.mrData = data;
+      state.mrLoad = { key, status: 'ready', error: null, fetchedAt: data.fetchedAt, seq, promise: null };
+      const info = repoRouteInfo();
+      if (info?.repoId === repoId && info?.mrNumber === String(mrNumber)) renderMain();
+      return data;
+    }).catch((error) => {
+      if (seq !== state.mrRequestSeq) return null;
+      state.mrLoad = { key, status: 'error', error, fetchedAt: current.key === key ? current.fetchedAt : null, seq, promise: null };
+      const info = repoRouteInfo();
+      if (info?.repoId === repoId && info?.mrNumber === String(mrNumber)) renderMain();
+      return null;
+    });
+    state.mrLoad.promise = promise;
+    return promise;
+  }
+
+  function refreshCurrentMr(options = {}) {
+    const info = repoRouteInfo();
+    if (!info?.mrNumber) return Promise.resolve(null);
+    const promise = ensureMrLoaded(info.repoId, info.mrNumber, { ...options, refresh: true });
+    renderMain();
+    return promise;
+  }
+
+  function currentMrId() {
+    const info = repoRouteInfo();
+    return info?.mrNumber ? `!${info.mrNumber}` : null;
+  }
+
+  function getCurrentMr(id) {
+    if (state.mrData?.mr?.id === id) return state.mrData.mr;
+    return MRS.find((item) => item.id === id) || null;
+  }
+
+  function showMockBffError(error, fallback = '操作失败') {
+    toast(error?.message || fallback, 'error', error?.code || 'Gitea 错误');
+  }
+
+  function renderMrComment(comment, mr) {
+    const user = USERS.find((item) => item.name === comment.author);
+    const isLineReview = comment.kind === 'review';
+    const isReviewSummary = comment.kind === 'review-summary';
+    const outdated = isLineReview && mr?.headSha && comment.commit && comment.commit !== mr.headSha;
+    const summaryLabel = comment.event === 'APPROVED' ? '批准' : comment.event === 'DISMISSED' ? '已撤回' : '请求修改';
+    return `<div class="mr-comment">
+      ${avatar(comment.author, user?.color || '#175cd3', true)}
+      <div class="mr-comment-body">
+        <div class="mr-comment-head"><b>${esc(comment.author)}</b><span>${esc(comment.time)}</span>${isLineReview ? '<span class="tag">代码评审</span>' : ''}${isReviewSummary ? `<span class="tag">${summaryLabel}</span>` : ''}${outdated ? '<span class="tag">已过期</span>' : ''}</div>
+        ${isLineReview ? `<button class="mr-review-meta" type="button" data-action="open-mr-diff-line" data-path="${esc(comment.file)}" data-line="${Number(comment.line) || 0}" data-side="${esc(comment.side || '')}" data-commit="${esc(comment.commit || '')}" aria-label="在代码变更中查看 ${esc(comment.file)} 第 ${esc(comment.line)} 行">${icon('file', 12)} ${esc(comment.file)}:${esc(comment.line)}${outdated ? ' · 已过期' : ''}</button><pre class="mr-review-code">${esc(comment.code || '')}</pre>` : ''}
+        <p class="mr-comment-content">${esc(comment.content)}</p>
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- pages: code repo - MR review ---------------- */
+
+  function mrDiffBody(file, options = {}) {
+    const headSha = options.headSha || '';
+    const commentCount = options.commentCount || (() => 0);
+    return `<div class="mr-diff">${(file.hunks || []).map((hunk) => {
+      let oldNo = hunk.oldStart;
+      let newNo = hunk.newStart;
+      const rows = hunk.rows.map((row) => {
+        const sign = row[0] || ' ';
+        const text = row.slice(1);
+        const type = sign === '+' ? 'add' : sign === '-' ? 'del' : 'context';
+        const oldValue = sign === '+' ? '' : oldNo++;
+        const newValue = sign === '-' ? '' : newNo++;
+        const lineNo = type === 'del' ? oldValue : newValue;
+        const side = type === 'del' ? 'old' : 'new';
+        const count = options.commentable ? commentCount(file.path, side, lineNo) : 0;
+        const addButton = options.commentable
+          ? `<button class="mr-line-add ${count ? 'has-comments' : ''}" type="button" data-action="mr-line-comment" data-path="${esc(file.path)}" data-side="${side}" data-line="${lineNo}" data-sha="${esc(headSha)}" data-text="${esc(text)}" aria-label="在第 ${lineNo} 行添加评论${count ? `，已有 ${count} 条` : ''}">${count || '+'}</button>`
+          : '<span class="mr-line-add-spacer" aria-hidden="true"></span>';
+        const composer = options.commentable && state.mrLineComposer && state.mrLineComposer.path === file.path && state.mrLineComposer.side === side && Number(state.mrLineComposer.line) === Number(lineNo)
+          ? `<div class="mr-line-composer" data-path="${esc(file.path)}" data-side="${side}" data-line="${lineNo}"><textarea id="mr-line-input" class="textarea" rows="2" maxlength="500" aria-label="行评论内容" placeholder="对此行添加评论（提交后写入 Gitea review）…"></textarea><div class="mr-line-composer-actions"><span class="form-hint">${esc(file.path)}:${lineNo}</span><button class="btn btn-outline btn-sm" type="button" data-action="mr-line-cancel">取消</button><button class="btn btn-primary btn-sm" type="button" data-action="mr-line-submit">添加行评论</button></div></div>`
+          : '';
+        return `<div class="mr-diff-line ${type}" data-line="${lineNo}" data-old-line="${oldValue}" data-new-line="${newValue}" data-side="${side}"><span class="sr-only">${type === 'context' ? '' : type === 'add' ? '新增行' : '删除行'}</span>${addButton}<span class="mr-diff-no">${oldValue}</span><span class="mr-diff-no">${newValue}</span><span class="mr-diff-sign" aria-hidden="true">${sign === ' ' ? ' ' : sign}</span><span class="mr-diff-text">${esc(text)}</span></div>${composer}`;
+      }).join('');
+      return `<div class="mr-diff-hunk">${esc(hunk.header)}</div>${rows}`;
+    }).join('')}</div>`;
+  }
+
+  function mrDiffFileBlock(file, options = {}) {
+    const stats = fileDiffStats(file);
+    const head = `<span class="mr-diff-path" title="${esc(file.path)}">${icon('file', 12)} ${esc(file.path)}</span><span class="mr-diff-stats" aria-label="新增 ${stats.additions} 行，删除 ${stats.deletions} 行"><i>+${stats.additions}</i><em>−${stats.deletions}</em></span>`;
+    if (options.collapsible === false) {
+      return `<section class="mr-diff-file is-static" data-file-path="${esc(file.path)}"><div class="mr-diff-file-head">${head}</div>${mrDiffBody(file, options)}</section>`;
+    }
+    return `<details class="mr-diff-file" data-file-path="${esc(file.path)}" ${options.open === false ? '' : 'open'}><summary class="mr-diff-file-head"><span class="chev" aria-hidden="true">${icon('arrowDown', 12)}</span>${head}</summary>${mrDiffBody(file, options)}</details>`;
+  }
+
+  function renderMrSummary(mr) {
+    const latest = mr.commits[0];
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">变更摘要</div><div class="card-sub">${mr.files} 个文件 · ${mr.commits.length} 个提交 · +${mr.additions} −${mr.deletions}</div></div><div class="card-actions"><button class="card-link" type="button" data-action="mr-tab" data-tab="files">查看代码变更 →</button></div></div>
+      <div class="card-body">
+        <div class="mr-summary-files">${mr.diffFiles.map((file) => {
+          const stats = fileDiffStats(file);
+          return `<button class="mr-summary-file" type="button" data-action="mr-open-file" data-path="${esc(file.path)}" title="${esc(file.path)}"><span class="mr-summary-path">${icon('file', 12)} ${esc(file.path)}</span><span class="mr-summary-stat"><i>+${stats.additions}</i><em>−${stats.deletions}</em></span><span class="mr-summary-arrow" aria-hidden="true">→</span></button>`;
+        }).join('')}</div>
+        ${latest ? `<div class="mr-summary-latest"><span>最新提交</span><code>${esc(latest.sha)}</code><span class="truncate">${esc(latest.message)}</span><button class="card-link" type="button" data-action="mr-tab" data-tab="commits">全部 ${mr.commits.length} 个提交 →</button></div>` : ''}
+      </div>
+    </section>`;
+  }
+
+  function renderMrOverview(mr, requirement) {
+    return `
+      <section class="card"><div class="card-head"><div><div class="card-title">变更说明</div><div class="card-sub">${esc(mr.id)} · ${esc(mr.source)} → ${esc(mr.target)}</div></div></div><div class="card-body"><p class="mr-description">${esc(mr.description)}</p></div></section>
+      ${renderMrSummary(mr)}
+      <section class="card"><div class="card-head"><div><div class="card-title">关联需求</div><div class="card-sub">需求单与变更的交付关系</div></div></div><div class="card-body">
+        ${requirement ? `<button class="relation-item" type="button" data-action="open-req" data-id="${requirement.id}"><span class="relation-icon">${icon('layers', 15)}</span><span class="relation-copy"><b>${esc(requirement.id)} · ${esc(requirement.title)}</b><small>${esc(requirement.status)} · ${esc(requirement.owner)}</small></span><span class="tag" style="margin-left:auto;">查看需求</span></button>` : '<div class="empty-table">未关联需求</div>'}
+      </div></section>
+      <section class="card"><div class="card-head"><div><div class="card-title">流水线结果</div><div class="card-sub">构建、测试、扫描与评审检查</div></div></div><div class="card-body"><div class="gate-list">${mr.checks.map((check) => `<div class="gate-item ${check.status === '成功' ? 'ok' : check.status === '运行中' ? 'warn' : 'bad'}"><span class="gate-icon">${icon(check.status === '成功' ? 'check' : check.status === '运行中' ? 'refresh' : 'clock', 12)}</span><div><b>${esc(check.name)}</b><small>${esc(check.status)}</small></div></div>`).join('')}</div></div></section>`;
+  }
+
+  function renderMrFilesPane(mr) {
+    const commentCount = (path, side, line) => (mr.comments || []).filter((comment) => comment.kind === 'review' && comment.file === path && Number(comment.line) === Number(line) && (!comment.side || comment.side === side)).length;
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">代码变更</div><div class="card-sub">${mr.files} 个文件 · 统一 diff · 悬停行首 + 添加行评论</div></div><div class="card-actions"><button class="card-link" type="button" data-action="mr-files-expand">全部展开</button><button class="card-link" type="button" data-action="mr-files-collapse">全部收起</button></div></div>
+      <div class="card-body"><div class="mr-diff-files">${mr.diffFiles.length ? mr.diffFiles.map((file) => mrDiffFileBlock(file, { open: true, commentable: true, headSha: mr.headSha, commentCount })).join('') : '<div class="empty-table">该 MR 没有代码变更</div>'}</div></div>
+    </section>`;
+  }
+
+  function renderMrCommit(commit) {
+    return `<details class="mr-commit" data-sha="${esc(commit.sha)}">
+      <summary class="mr-commit-head">
+        <span class="chev" aria-hidden="true">${icon('arrowDown', 12)}</span>
+        <span class="mr-commit-main"><b title="${esc(commit.message)}">${esc(commit.message)}</b><small><code class="mr-commit-sha">${esc(commit.sha)}</code><span>${esc(commit.author)}</span><span>${esc(commit.time)}</span><span>${commit.files.length} 个文件</span></small></span>
+        <span class="mr-commit-stat"><i>+${commit.additions}</i><em>−${commit.deletions}</em></span>
+      </summary>
+      <div class="mr-commit-body">${commit.files.map((file) => mrDiffFileBlock(file, { collapsible: false })).join('')}</div>
+    </details>`;
+  }
+
+  function renderMrCommitsPane(mr) {
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">提交列表</div><div class="card-sub">${mr.commits.length} 个提交 · 点击提交查看该次变更</div></div><div class="card-actions"><button class="card-link" type="button" data-action="mr-commits-expand">全部展开</button><button class="card-link" type="button" data-action="mr-commits-collapse">全部收起</button></div></div>
+      <div class="card-body"><div class="mr-commit-list">${mr.commits.length ? mr.commits.map((commit) => renderMrCommit(commit)).join('') : '<div class="empty-table">该 MR 没有提交记录</div>'}</div></div>
+    </section>`;
+  }
+
+  function renderMrDiscussion(mr) {
+    return `<section class="card" id="mr-conversation"><div class="card-head"><div><div class="card-title">讨论区</div><div class="card-sub">${mr.comments.length} 条评论 · 包含代码评审</div></div></div><div class="card-body">
+      <div class="mr-comment-list">${mr.comments.map((comment) => renderMrComment(comment, mr)).join('') || '<div class="empty-table">暂无评论</div>'}</div>
+      <div class="mr-comment-compose"><textarea id="mr-comment-input" class="textarea" rows="3" maxlength="1000" aria-label="评论内容" placeholder="补充说明或评审意见…"></textarea><div class="flex" style="justify-content:flex-end;margin-top:8px;"><button class="btn btn-primary btn-sm" type="button" data-action="add-mr-comment" data-id="${mr.id}">发表评论</button></div></div>
     </div></section>`;
   }
 
-  function renderMrComment(comment) {
-    const user = USERS.find((item) => item.name === comment.author);
-    const review = comment.kind === 'review';
-    return `<div class="mr-comment">
-      ${avatar(comment.author, user?.color || '#2563eb', true)}
-      <div class="mr-comment-body">
-        <div class="mr-comment-head"><b>${esc(comment.author)}</b><span>${esc(comment.time)}</span>${review ? '<span class="tag">代码评审</span>' : ''}</div>
-        ${review ? `<div class="mr-review-meta">${icon('file', 12)} ${esc(comment.file)}:${comment.line}</div><pre class="mr-review-code">${esc(comment.code || '')}</pre>` : ''}
-        <p class="mr-comment-content">${esc(comment.content)}</p>
+  function renderMrTabs(mr, tab) {
+    const tabs = [
+      { id: 'overview', label: '概览' },
+      { id: 'files', label: '变更文件', count: mr.files },
+      { id: 'commits', label: '提交', count: mr.commits.length },
+      { id: 'discussion', label: '讨论', count: mr.comments.length }
+    ];
+    return `<div class="tabs mr-tabs" role="tablist" aria-label="合并请求视图">${tabs.map((item) => `<button class="tab mr-tab ${tab === item.id ? 'active' : ''}" id="mr-tab-${item.id}" type="button" role="tab" aria-selected="${tab === item.id}" aria-controls="mr-pane-${item.id}" tabindex="${tab === item.id ? '0' : '-1'}" data-action="mr-tab" data-tab="${item.id}">${item.label}${item.count == null ? '' : `<span class="tab-count">${item.count}</span>`}</button>`).join('')}</div>`;
+  }
+
+  function switchMrTab(tab) {
+    if (!['overview', 'files', 'commits', 'discussion'].includes(tab)) return;
+    state.mrTab = tab;
+    if (tab !== 'files') state.mrLineComposer = null;
+    $$('.mr-detail .mr-tabs .mr-tab').forEach((button) => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    $$('.mr-detail .mr-pane').forEach((pane) => { pane.hidden = pane.id !== `mr-pane-${tab}`; });
+  }
+
+  function focusMrTab(tab) {
+    document.querySelector(`.mr-detail .mr-tabs [data-tab="${tab}"]`)?.focus();
+  }
+
+  function revealMrDiff(path, line, side) {
+    const file = Array.from(document.querySelectorAll('.mr-diff-file')).find((el) => el.dataset.filePath === path);
+    const status = document.querySelector('#mr-diff-status');
+    if (!file) {
+      if (status) status.textContent = `未在本次变更中找到 ${path}`;
+      toast('该文件不在本次变更中。', 'info');
+      return;
+    }
+    file.open = true;
+    $$('.mr-diff-line.is-target, .mr-diff-file.is-target').forEach((el) => el.classList.remove('is-target'));
+    const candidates = Array.from(file.querySelectorAll('.mr-diff-line'));
+    let lineEl = null;
+    if (line) {
+      if (side === 'old') lineEl = candidates.find((el) => el.dataset.side === 'old' && Number(el.dataset.oldLine) === Number(line));
+      else if (side === 'new') lineEl = candidates.find((el) => el.dataset.side === 'new' && Number(el.dataset.newLine) === Number(line));
+      if (!lineEl) lineEl = candidates.find((el) => Number(el.dataset.newLine) === Number(line)) || candidates.find((el) => Number(el.dataset.oldLine) === Number(line));
+    }
+    const target = lineEl || file;
+    target.classList.add('is-target');
+    if (status) status.textContent = lineEl ? `已定位 ${path} 第 ${line} 行` : `已定位 ${path}`;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    target.scrollIntoView({ behavior, block: 'center' });
+  }
+
+  function renderMrLoading(repoId, mrNumber) {
+    const repo = repoById(repoId);
+    const known = MRS.find((item) => item.id === `!${mrNumber}` && item.repoId === repoId);
+    return `<div class="mr-detail mr-loading" data-id="${esc(known?.id || `!${mrNumber}`)}" data-loading="true">
+      <button class="task-back" type="button" data-action="back-repo-mrs">← 返回合并请求</button>
+      <div class="mr-head">
+        <div class="mr-title-row"><h1>${esc(known?.title || '加载合并请求…')}</h1><span class="tag">${esc(known?.id || `!${mrNumber}`)}</span></div>
+        <div class="mr-meta"><span>${icon('clock', 12)} 正在从 Gitea 读取…</span>${repo ? `<span>${icon('git', 12)} ${esc(repo.name)}</span>` : ''}</div>
+      </div>
+      <div class="mr-loading-card" aria-busy="true" aria-live="polite">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line w80"></div>
+        <div class="skeleton skeleton-line w60"></div>
+        <div class="skeleton skeleton-block"></div>
+        <span class="sr-only">正在加载合并请求</span>
+      </div>
+    </div>`;
+  }
+
+  function renderMrError(repoId, mrNumber, error) {
+    const known = MRS.find((item) => item.id === `!${mrNumber}` && item.repoId === repoId);
+    return `<div class="mr-detail mr-error" data-id="${esc(known?.id || `!${mrNumber}`)}">
+      <button class="task-back" type="button" data-action="back-repo-mrs">← 返回合并请求</button>
+      <div class="mr-error-card" role="alert">
+        <div class="mr-error-icon">${icon('alert', 26)}</div>
+        <h2>合并请求加载失败</h2>
+        <p>${esc(error?.message || 'Gitea 暂时不可用，请稍后重试。')}</p>
+        <div class="mr-error-code">${esc(error?.code || 'GITEA_ERROR')} · ${error?.retryable === false ? '不可重试' : '可重试'}</div>
+        <div class="btn-row" style="justify-content:center;"><button class="btn btn-primary" type="button" data-action="mr-retry">${icon('refresh', 14)} 重试</button><button class="btn btn-outline" type="button" data-action="back-repo-mrs">返回列表</button></div>
       </div>
     </div>`;
   }
 
   function renderMrDetail(repoId, mrNumber) {
     const repo = repoById(repoId);
-    const mr = MRS.find((item) => item.id === `!${mrNumber}` && item.repoId === repoId);
-    if (!repo || !mr) return `<div class="empty"><div class="empty-icon">${icon('layers', 30)}</div><h2>合并请求不存在</h2><p>该 MR 可能已被删除或不属于当前仓库。</p><button class="btn btn-primary" type="button" data-action="back-repo-list">返回代码仓</button></div>`;
+    const known = MRS.find((item) => item.id === `!${mrNumber}` && item.repoId === repoId);
+    if (!repo || !known) return `<div class="empty"><div class="empty-icon">${icon('layers', 30)}</div><h2>合并请求不存在</h2><p>该 MR 可能已被删除或不属于当前仓库。</p><button class="btn btn-primary" type="button" data-action="back-repo-list">返回代码仓</button></div>`;
+    const key = mrRouteKey(repoId, mrNumber);
+    if (state.mrDetailId !== known.id) {
+      state.mrDetailId = known.id;
+      state.mrTab = 'overview';
+      state.mrLineComposer = null;
+    }
+    if (state.mrLoad.key !== key || state.mrLoad.status === 'idle') {
+      ensureMrLoaded(repoId, mrNumber);
+    } else if (state.mrLoad.status === 'ready' && !state.mrData) {
+      ensureMrLoaded(repoId, mrNumber, { refresh: true });
+    }
+    if (state.mrLoad.key === key && state.mrLoad.status === 'loading') return renderMrLoading(repoId, mrNumber);
+    if (state.mrLoad.key === key && state.mrLoad.status === 'error') return renderMrError(repoId, mrNumber, state.mrLoad.error);
+    const mr = state.mrData?.mr?.id === known.id ? state.mrData.mr : known;
+    const tab = ['overview', 'files', 'commits', 'discussion'].includes(state.mrTab) ? state.mrTab : 'overview';
+    state.mrTab = tab;
     const requirement = mr.requirementId ? requirementById(mr.requirementId) : null;
-    const reviewable = ['待评审', '待审批'].includes(mr.status);
-    return `<div class="mr-detail">
+    const headSha = mr.headSha || mr.commits?.[0]?.sha || '';
+    const unresolved = mockBff.unresolvedChanges(mr);
+    const myChanges = unresolved?.author === CURRENT_USER;
+    const approvedByMe = (mr.reviews || []).some((review) => review.author === CURRENT_USER && review.event === 'APPROVED' && !review.dismissed);
+    const reviewable = ['待评审', '待审批', '待修改'].includes(mr.status) && mr.status !== '已合并';
+    const canApprove = reviewable && !approvedByMe && !unresolved;
+    const canRequestChanges = reviewable && !myChanges && !approvedByMe;
+    const canMerge = mr.status !== '已合并';
+    const readiness = mockBff.readiness(mr);
+    const mergeTitle = readiness.ready ? '审批与检查已通过' : readiness.blockers.map((item) => item.label).join('；');
+    return `<div class="mr-detail" data-id="${esc(mr.id)}" data-loaded="true">
       <button class="task-back" type="button" data-action="back-repo-mrs">← 返回合并请求</button>
       <div class="mr-head">
         <div class="mr-title-row"><h1>${esc(mr.title)}</h1>${pill(mr.status)}<span class="tag">${esc(mr.id)}</span></div>
-        <div class="mr-meta"><span>${icon('git', 12)} ${esc(repo.name)}</span><span>${icon('users', 12)} ${esc(mr.author)}</span><span>${icon('clock', 12)} 更新 ${esc(mr.updated)}</span><span>${esc(mr.source)} → ${esc(mr.target)}</span><span>${mr.files} 个文件 <i style="color:#047857;font-style:normal;">+${mr.additions}</i> <i style="color:#b91c1c;font-style:normal;">−${mr.deletions}</i></span></div>
-        ${reviewable ? `<div class="mr-actions"><button class="btn btn-primary" type="button" data-action="approve-mr" data-id="${mr.id}">${icon('check', 14)} 批准 MR</button></div>` : ''}
+        <div class="mr-meta"><span>${icon('git', 12)} ${esc(repo.name)}</span><span>${icon('users', 12)} ${esc(mr.author)}</span><span>${icon('clock', 12)} 更新 ${esc(mr.updated)}</span><span class="mr-freshness" data-fetched-at="${state.mrLoad.fetchedAt || ''}">${icon('refresh', 12)} 读取于 ${formatClock(state.mrLoad.fetchedAt)}</span>${headSha ? `<span class="mr-head-sha" title="当前 head">head ${esc(headSha)}</span>` : ''}<span>${esc(mr.source)} → ${esc(mr.target)}</span><span>${mr.files} 个文件 <i style="color:var(--success-ink);font-style:normal;">+${mr.additions}</i> <i style="color:var(--danger-ink);font-style:normal;">−${mr.deletions}</i></span></div>
+        <div class="mr-actions">
+          <button class="btn btn-outline btn-sm" type="button" data-action="mr-refresh" aria-label="刷新合并请求">${icon('refresh', 14)} 刷新</button>
+          ${canApprove ? `<button class="btn btn-primary" type="button" data-action="approve-mr" data-id="${mr.id}">${icon('check', 14)} 批准 MR</button>` : ''}
+          ${canRequestChanges ? `<button class="btn btn-outline" type="button" data-action="request-changes" data-id="${mr.id}">${icon('alert', 14)} 请求修改</button>` : ''}
+          ${myChanges ? `<button class="btn btn-outline" type="button" data-action="dismiss-changes" data-id="${mr.id}">撤回修改请求</button>` : ''}
+          ${canMerge ? `<button class="btn btn-outline" type="button" data-action="mr-merge" data-id="${mr.id}" title="${esc(mergeTitle)}">${icon('git', 14)} 合并</button>` : ''}
+        </div>
       </div>
-      <section class="card"><div class="card-head"><div><div class="card-title">变更说明</div><div class="card-sub">${esc(mr.id)} · ${esc(mr.source)} → ${esc(mr.target)}</div></div></div><div class="card-body"><p class="mr-description">${esc(mr.description)}</p></div></section>
-      <section class="card"><div class="card-head"><div><div class="card-title">关联需求</div><div class="card-sub">需求单与变更的交付关系</div></div></div><div class="card-body">
-        ${requirement ? `<button class="relation-item" type="button" data-action="open-req" data-id="${requirement.id}"><span class="relation-icon">${icon('layers', 15)}</span><span class="relation-copy"><b>${esc(requirement.id)} · ${esc(requirement.title)}</b><small>${esc(requirement.status)} · ${esc(requirement.owner)}</small></span><span class="tag" style="margin-left:auto;">查看需求</span></button>` : '<div class="empty-table">未关联需求</div>'}
-      </div></section>
-      <section class="card"><div class="card-head"><div><div class="card-title">流水线结果</div><div class="card-sub">构建、测试、扫描与评审检查</div></div></div><div class="card-body"><div class="gate-list">${mr.checks.map((check) => `<div class="gate-item ${check.status === '成功' ? 'ok' : check.status === '运行中' ? 'warn' : 'bad'}"><span class="gate-icon">${icon(check.status === '成功' ? 'check' : check.status === '运行中' ? 'refresh' : 'clock', 12)}</span><div><b>${esc(check.name)}</b><small>${esc(check.status)}</small></div></div>`).join('')}</div></div></section>
-      <section class="card" id="mr-conversation"><div class="card-head"><div><div class="card-title">讨论区</div><div class="card-sub">${mr.comments.length} 条评论 · 包含代码评审</div></div></div><div class="card-body">
-        <div class="mr-comment-list">${mr.comments.map((comment) => renderMrComment(comment)).join('') || '<div class="empty-table">暂无评论</div>'}</div>
-        <div class="mr-comment-compose"><textarea id="mr-comment-input" class="textarea" rows="3" maxlength="1000" placeholder="补充说明或评审意见…"></textarea><div class="flex" style="justify-content:flex-end;margin-top:8px;"><button class="btn btn-primary btn-sm" type="button" data-action="add-mr-comment" data-id="${mr.id}">发表评论</button></div></div>
-      </div></section>
+      ${mr.status === '已合并' ? `<div class="mr-merged-banner">${icon('check', 14)} 已合并${mr.mergedAt ? ` · ${esc(mr.mergedAt)}` : ''}${mr.mergeMethod ? ` · ${esc(mr.mergeMethod)}` : ''}${mr.deleteBranch ? ' · 已删除源分支' : ''}</div>` : ''}
+      ${renderMrTabs(mr, tab)}
+      <div id="mr-diff-status" class="sr-only" role="status" aria-live="polite"></div>
+      <div class="mr-panes">
+        <section class="mr-pane" id="mr-pane-overview" role="tabpanel" aria-labelledby="mr-tab-overview" ${tab !== 'overview' ? 'hidden' : ''}>${renderMrOverview(mr, requirement)}</section>
+        <section class="mr-pane" id="mr-pane-files" role="tabpanel" aria-labelledby="mr-tab-files" ${tab !== 'files' ? 'hidden' : ''}>${renderMrFilesPane(mr)}</section>
+        <section class="mr-pane" id="mr-pane-commits" role="tabpanel" aria-labelledby="mr-tab-commits" ${tab !== 'commits' ? 'hidden' : ''}>${renderMrCommitsPane(mr)}</section>
+        <section class="mr-pane" id="mr-pane-discussion" role="tabpanel" aria-labelledby="mr-tab-discussion" ${tab !== 'discussion' ? 'hidden' : ''}>${renderMrDiscussion(mr)}</section>
+      </div>
     </div>`;
   }
 
@@ -3034,8 +4466,7 @@ func Next(state State, picked bool) State {
 
   /* ---------------- pages: pipelines ---------------- */
   function pipelineStatusPill(status) {
-    const tone = ['成功'].includes(status) ? 'success' : ['失败'].includes(status) ? 'danger' : ['运行中', '部署中', '验证中', '构建中', '扫描中', '镜像构建中', '预检中'].includes(status) ? 'info' : ['等待审批', '等待部署', '已回滚'].includes(status) ? 'warning' : 'neutral';
-    return `<span class="pill ${tone}">${esc(status)}</span>`;
+    return pill(status);
   }
 
   function renderPipelines() {
@@ -3071,7 +4502,7 @@ func Next(state State, picked bool) State {
       <div class="pipeline-service-envs"><span>test <b>${esc(service.envs.test?.version || '未部署')}</b></span><span>prod <b>${esc(service.envs.prod?.version || '未部署')}</b></span></div>
       <div class="pipeline-mini-grid">${['mr', 'test', 'prod'].map((type) => {
         const run = latestServiceRun(serviceId, type);
-        return `<button class="pipeline-mini" type="button" data-action="open-service-pipeline" data-id="${serviceId}" data-type="${type}"><span>${PIPELINE_TYPE_LABEL[type]}</span>${run ? pipelineStatusPill(run.status) : '<span class="faint">暂无运行</span>'}<small>${run ? esc(run.id) : '尚未触发'}</small></button>`;
+        return `<button class="pipeline-mini" type="button" data-action="open-service-pipeline" data-id="${serviceId}" data-type="${type}"><span class="pipeline-mini-label">${PIPELINE_TYPE_LABEL[type]}<small>${run ? esc(run.id) : '尚未触发'}</small></span>${run ? pipelineStatusPill(run.status) : '<span class="pill neutral no-dot">暂无运行</span>'}</button>`;
       }).join('')}</div>
       <div class="pipeline-service-foot"><span>${meta.changedSinceProd ? (meta.testVerifiedDigest ? 'test 已验证 · 可进入发布评估' : '有代码变更 · 等待 test 验证') : '无需发布 · 无代码变更'}</span><button class="card-link" type="button" data-action="open-service-pipeline" data-id="${serviceId}" data-type="mr">查看流水线 →</button></div>
     </article>`;
@@ -3251,7 +4682,7 @@ func Next(state State, picked bool) State {
       ${run.failureSummary ? `<div class="pipeline-failure-banner">${icon('alert', 17)}<div><b>失败摘要</b><p>${esc(run.failureSummary)}</p></div></div>` : ''}
       <div class="pipeline-detail-grid">
         <div class="pipeline-detail-main">
-          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态、耗时，并可展开查看日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body">${pipelineStepper(run)}</div></section>
+          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态与耗时，点击节点查看运行日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body">${pipelineStepper(run)}</div></section>
           <section class="card"><div class="card-head"><div><div class="card-title">事件与审计轨迹</div><div class="card-sub">运行、部署、审批和 Agent 触发按时间记录</div></div></div><div class="card-body"><div class="pipeline-event-list">${run.events.map((event) => `<div class="pipeline-event-row"><time>${esc(event.time)}</time><span class="tag">${esc(event.type)}</span><p>${esc(event.text)}</p></div>`).join('')}</div></div></section>
         </div>
         <aside class="pipeline-detail-side">
@@ -3311,7 +4742,7 @@ func Next(state State, picked bool) State {
     return `<section class="card">
       <div class="card-body" style="padding:16px;">
         <div class="flex" style="align-items:flex-start;">
-          <div class="side-icon" style="width:36px;height:36px;border-radius:10px;background:#eff6ff;color:#2563eb;">${icon('server', 17)}</div>
+          <div class="icon-tile">${icon('server', 17)}</div>
           <div style="min-width:0;"><div class="card-title">${esc(app.name)}</div><div class="card-sub">${esc(env.namespace)} · ${esc(env.version)}</div></div>
           <span style="margin-left:auto;">${pill(env.status)}</span>
         </div>
@@ -3324,7 +4755,7 @@ func Next(state State, picked bool) State {
           <div><div class="usage-head"><span>CPU</span><b>${env.cpu}%</b></div><div class="usage-bar"><span style="width:${env.cpu}%"></span></div></div>
           <div><div class="usage-head"><span>内存</span><b>${env.mem}%</b></div><div class="usage-bar ${env.mem > 70 ? 'warn' : ''}"><span style="width:${env.mem}%"></span></div></div>
         </div>
-        <div class="flex" style="margin-top:12px;color:#8da0b5;font-size:10.5px;">
+        <div class="flex" style="margin-top:12px;color:var(--faint);font-size:10.5px;">
           <span>${icon('cube', 12)} Pods ${esc(env.pods)}</span>
           <span>${icon('clock', 12)} ${healthy ? '运行正常' : '需要关注'}</span>
           <span style="margin-left:auto;"><span class="dot ${healthy ? 'success' : 'warning'}"></span></span>
@@ -3355,13 +4786,13 @@ func Next(state State, picked bool) State {
         ${kpi('本周发布', '5', '4 成功 · 1 部分失败', { icon: 'rocket' })}
       </div>
       <div class="grid grid-main" style="margin-bottom:16px;">
-        ${card('交付趋势', `需求 / 任务 / 发布 · ${state.timeRange}`, barChart(metrics.delivery, metrics.labels), '<span class="chart-legend"><span><span class="legend-dot" style="background:#2563eb;"></span>交付</span></span>')}
+        ${card('交付趋势', `需求 / 任务 / 发布 · ${state.timeRange}`, barChart(metrics.delivery, metrics.labels), '<span class="chart-legend"><span><span class="legend-dot" style="background:var(--primary);"></span>交付</span></span>')}
         <section class="card">
           <div class="card-head"><div><div class="card-title">告警</div><div class="card-sub">按项目筛选 · 点击查看 Runbook</div></div><div class="card-actions"><span class="pill danger">${alerts.filter((item) => item.status !== '已处理').length} 未处理</span></div></div>
           <div class="card-body" style="padding-top:10px;">
             <div class="pending-list">
               ${alerts.length ? alerts.map((alert) => `<div class="pending-item" data-action="open-alert" data-id="${alert.id}" tabindex="0" role="button">
-                <span class="pending-icon" style="background:${alert.severity === '严重' ? '#fee2e2' : alert.severity === '警告' ? '#fef3c7' : '#e0f2fe'};color:${alert.severity === '严重' ? '#b91c1c' : alert.severity === '警告' ? '#b45309' : '#0369a1'}">${icon('alert', 14)}</span>
+                <span class="pending-icon" style="background:${alert.severity === '严重' ? 'var(--danger-soft)' : alert.severity === '警告' ? 'var(--warning-soft)' : 'var(--primary-soft)'};color:${alert.severity === '严重' ? 'var(--danger-ink)' : alert.severity === '警告' ? 'var(--warning-ink)' : 'var(--primary-ink)'}">${icon('alert', 14)}</span>
                 <span class="pending-copy"><b>${esc(alert.title)}</b><small>${esc(alert.source)} · ${esc(alert.time)} · ${esc(alert.status)}</small></span>
                 ${pill(alert.severity)}
               </div>`).join('') : '<div class="empty-table">当前项目没有告警</div>'}
@@ -3370,7 +4801,7 @@ func Next(state State, picked bool) State {
         </section>
       </div>
       <div class="grid grid-3">
-        ${card('Agent 成功率', '近 7 天任务质量', lineChart(metrics.agent, metrics.labels, '#0ea5e9'), '<span class="card-link">SLO 95%</span>')}
+        ${card('Agent 成功率', '近 7 天任务质量', lineChart(metrics.agent, metrics.labels, '#175cd3'), '<span class="card-link">SLO 95%</span>')}
         ${card('LLM Token 消耗', '单位：百万 token', barChart(metrics.tokens, metrics.labels, { soft: true }), '<span class="card-link">成本 ¥126.40</span>')}
         <section class="card">
           <div class="card-head"><div><div class="card-title">发布成功率</div><div class="card-sub">近 7 天发布</div></div></div>
@@ -3378,9 +4809,9 @@ func Next(state State, picked bool) State {
             <div class="donut-wrap">
               <div class="donut"><div class="donut-value"><b>78%</b><small>成功</small></div></div>
               <div class="donut-legend">
-                <span><i class="legend-dot" style="background:#2563eb;"></i>成功 78%</span>
-                <span><i class="legend-dot" style="background:#f59e0b;"></i>部分失败 14%</span>
-                <span><i class="legend-dot" style="background:#e2e8f0;"></i>失败 8%</span>
+                <span><i class="legend-dot" style="background:var(--primary);"></i>成功 78%</span>
+                <span><i class="legend-dot" style="background:var(--warning);"></i>部分失败 14%</span>
+                <span><i class="legend-dot" style="background:var(--line);"></i>失败 8%</span>
               </div>
             </div>
           </div>
@@ -3390,10 +4821,10 @@ func Next(state State, picked bool) State {
         <div class="card-head"><div><div class="card-title">LLM 观测</div><div class="card-sub">LangFuse · 按项目与提示词版本</div></div><div class="card-actions"><span class="policy-pill">${icon('cap', 12)} DeepSeek</span></div></div>
         <div class="card-body">
           <div class="grid grid-4">
-            <div><div class="meta-label">总 Token</div><div style="font-size:20px;font-weight:800;color:#253b55;">84.2k</div><div class="faint" style="font-size:10px;">输入 52.1k · 输出 32.1k</div></div>
-            <div><div class="meta-label">成本</div><div style="font-size:20px;font-weight:800;color:#253b55;">¥126.40</div><div class="faint" style="font-size:10px;">预算 ¥300</div></div>
-            <div><div class="meta-label">首 Token 延迟</div><div style="font-size:20px;font-weight:800;color:#253b55;">1.8s</div><div class="faint" style="font-size:10px;">p95 2.4s</div></div>
-            <div><div class="meta-label">错误率</div><div style="font-size:20px;font-weight:800;color:#047857;">0.8%</div><div class="faint" style="font-size:10px;">重试 12 次</div></div>
+            <div><div class="meta-label">总 Token</div><div class="metric-big">84.2k</div><div class="faint" style="font-size:10px;">输入 52.1k · 输出 32.1k</div></div>
+            <div><div class="meta-label">成本</div><div class="metric-big">¥126.40</div><div class="faint" style="font-size:10px;">预算 ¥300</div></div>
+            <div><div class="meta-label">首 Token 延迟</div><div class="metric-big">1.8s</div><div class="faint" style="font-size:10px;">p95 2.4s</div></div>
+            <div><div class="meta-label">错误率</div><div class="metric-big" style="color:var(--success-ink);">0.8%</div><div class="faint" style="font-size:10px;">重试 12 次</div></div>
           </div>
         </div>
       </section>
@@ -3624,7 +5055,7 @@ func Next(state State, picked bool) State {
         <section class="card">
           <div class="card-body" style="padding:18px;">
             <div class="flex" style="align-items:flex-start;">
-              <div class="side-icon" style="width:42px;height:42px;border-radius:12px;background:#eff6ff;color:#2563eb;">${icon('rocket', 20)}</div>
+              <div class="icon-tile lg">${icon('rocket', 20)}</div>
               <div><div class="card-title" style="font-size:16px;">平台版本 v1.8.2</div><div class="card-sub">2026-10-24 10:00 开始 · 负责人 刘洋</div></div>
               <span style="margin-left:auto;">${pill('金丝雀 10%')}</span>
             </div>
@@ -3636,9 +5067,9 @@ func Next(state State, picked bool) State {
             </div>
             <div class="divider"></div>
             <div class="grid grid-3">
-              <div><div class="meta-label">错误率</div><div style="font-size:20px;font-weight:800;color:#047857;">0.02%</div></div>
-              <div><div class="meta-label">p95</div><div style="font-size:20px;font-weight:800;color:#253b55;">212ms</div></div>
-              <div><div class="meta-label">自动回滚</div><div style="font-size:20px;font-weight:800;color:#253b55;">已启用</div></div>
+              <div><div class="meta-label">错误率</div><div class="metric-big" style="color:var(--success-ink);">0.02%</div></div>
+              <div><div class="meta-label">p95</div><div class="metric-big">212ms</div></div>
+              <div><div class="meta-label">自动回滚</div><div class="metric-big">已启用</div></div>
             </div>
           </div>
         </section>
@@ -3663,6 +5094,7 @@ func Next(state State, picked bool) State {
   function renderPlaceholder(meta) {
     const label = meta.title || '该模块';
     return `<div class="empty">
+      <h1 class="sr-only">${esc(label)}</h1>
       <div class="empty-badge">占位模块</div>
       <div class="empty-icon">${icon(meta.module === 'workspace' ? 'grid' : meta.module === 'app-center' ? 'cube' : 'file', 30)}</div>
       <h2>${esc(label)}模块建设中</h2>
@@ -3673,6 +5105,7 @@ func Next(state State, picked bool) State {
 
   /* ---------------- overlays / toast ---------------- */
   function openPanel({ title, sub = '', body = '', footer = '', variant = 'drawer', wide = false, extraWide = false, headerActions = '' }) {
+    setMobileNav(false);
     const overlay = $('#overlay');
     if (!overlay.classList.contains('open')) state.overlayReturnFocus = document.activeElement;
     overlay.innerHTML = `
@@ -3749,7 +5182,7 @@ func Next(state State, picked bool) State {
       <div class="dropdown-head"><b>通知 ${unread ? `<span class="pill warning" style="margin-left:4px;">${unread}</span>` : ''}</b><button type="button" data-action="notif-read-all">全部已读</button></div>
       <div class="notif-list">
         ${NOTIFICATIONS.map((item) => `<button class="notif-item" type="button" data-action="notif-item" data-route="${item.route}">
-          <span class="notif-dot" style="background:${item.tone === 'danger' ? '#ef4444' : item.tone === 'warning' ? '#f59e0b' : item.tone === 'success' ? '#10b981' : '#0ea5e9'}"></span>
+          <span class="notif-dot" style="background:${item.tone === 'danger' ? 'var(--danger)' : item.tone === 'warning' ? 'var(--warning)' : item.tone === 'success' ? 'var(--success)' : 'var(--primary)'}"></span>
           <span class="notif-copy"><b>${esc(item.title)}</b><small>${esc(item.desc)} · ${esc(item.time)}</small></span>
         </button>`).join('')}
       </div>`;
@@ -3846,7 +5279,7 @@ func Next(state State, picked bool) State {
         <div class="req-history-time">${esc(entry.time)}</div>
         <div class="req-history-rail"><span class="req-history-dot"></span></div>
         <div class="req-history-card">
-          <div class="req-history-head">${avatar(entry.actor, user?.color || '#2563eb', true)}<b>${esc(entry.actor)}</b><span class="req-history-action">${esc(entry.action)}</span></div>
+          <div class="req-history-head">${avatar(entry.actor, user?.color || '#175cd3', true)}<b>${esc(entry.actor)}</b><span class="req-history-action">${esc(entry.action)}</span></div>
           <div class="req-history-changes">${(entry.changes || []).map((change) => {
             const value = change.updated
               ? '<span class="tag">已更新</span>'
@@ -3866,7 +5299,7 @@ func Next(state State, picked bool) State {
     return comments.map((comment) => {
       const author = USERS.find((user) => user.name === comment.author);
       return `<div class="comment-item">
-        ${avatar(comment.author, author?.color || '#2563eb', true)}
+        ${avatar(comment.author, author?.color || '#175cd3', true)}
         <div class="comment-copy">
           <div class="comment-head"><b>${esc(comment.author)}</b><span>${esc(comment.time)}</span></div>
           <p>${esc(comment.content)}</p>
@@ -4170,7 +5603,7 @@ func Next(state State, picked bool) State {
     ];
     const body = `
       <div class="drawer-section"><div class="flex" style="flex-wrap:wrap;">${pill(task.status)} <span class="tag">${icon('bot', 11)} ${esc(task.agent)}</span> <span class="tag">${esc(task.id)}</span></div>
-        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:#475569;">${esc(task.summary)}</p>
+        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--text-2);">${esc(task.summary)}</p>
       </div>
       <div class="drawer-section"><div class="meta-grid">
         <div class="meta-item"><div class="meta-label">项目</div><div class="meta-value">${esc(projectById(task.projectId)?.name || '—')}</div></div>
@@ -4185,6 +5618,8 @@ func Next(state State, picked bool) State {
       <div class="drawer-section"><div class="drawer-section-title">日志</div><div class="log-block">${esc(task.logs || '暂无日志')}</div></div>
     `;
     let footer = `<button class="btn btn-outline" type="button" data-action="close-overlay">关闭</button>`;
+    const previewMeta = taskPreviewMeta(task);
+    if (previewMeta.eligible && (previewMeta.ready || previewMeta.active)) footer += `<button class="btn btn-outline" type="button" data-action="open-task-preview" data-id="${task.id}">${icon('play', 14)} ${previewMeta.active ? '查看预览' : '打开预览'}</button>`;
     if (['待确认', '待审批'].includes(task.status)) footer += `<button class="btn btn-danger" type="button" data-action="reject-task" data-id="${task.id}">要求修改</button><button class="btn btn-primary" type="button" data-action="approve-task" data-id="${task.id}">${icon('check', 14)} 通过</button>`;
     else if (task.status === '运行中') footer += `<button class="btn btn-danger" type="button" data-action="cancel-task" data-id="${task.id}">中止任务</button>`;
     else if (task.status === '失败') footer += `<button class="btn btn-primary" type="button" data-action="retry-task" data-id="${task.id}">${icon('rotate', 14)} 重试</button>`;
@@ -4227,7 +5662,7 @@ func Next(state State, picked bool) State {
     if (!alert) return;
     const body = `
       <div class="drawer-section"><div class="flex" style="flex-wrap:wrap;">${pill(alert.severity)}${pill(alert.status)}<span class="tag">${esc(alert.source)}</span><span class="tag">${esc(alert.time)}</span></div>
-        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:#475569;">${esc(alert.desc)}</p>
+        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--text-2);">${esc(alert.desc)}</p>
       </div>
       <div class="drawer-section"><div class="drawer-section-title">Runbook</div><div class="timeline">${alert.runbook.map((step, index) => `<div class="timeline-item ${alert.status === '已处理' ? 'done' : index === 0 ? 'active' : ''}"><span class="timeline-dot"></span><div class="timeline-content"><b>${esc(step)}</b><small>${index === 0 && alert.status !== '已处理' ? '建议先执行' : '按需执行'}</small></div></div>`).join('')}</div></div>
     `;
@@ -4239,7 +5674,7 @@ func Next(state State, picked bool) State {
     if (!cap) return;
     const body = `
       <div class="drawer-section"><div class="flex" style="flex-wrap:wrap;">${pill(cap.rest ? 'REST 已开' : 'REST 已关')}${pill(cap.mcp ? 'MCP 已开' : 'MCP 已关')}${riskPill(cap.risk)}<span class="tag">${esc(cap.version)}</span></div>
-        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:#475569;">${esc(cap.description)}</p>
+        <p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--text-2);">${esc(cap.description)}</p>
       </div>
       <div class="drawer-section"><div class="meta-grid">
         <div class="meta-item"><div class="meta-label">工具名</div><div class="meta-value" style="font-family:var(--mono);font-size:10.5px;">${esc(cap.tool)}</div></div>
@@ -4604,6 +6039,12 @@ func Next(state State, picked bool) State {
           closeDropdowns();
           return;
         }
+        if (action === 'toggle-mobile-nav') {
+          setMobileNav(!$('#shell').classList.contains('mobile-nav-open'));
+          return;
+        }
+        if (action === 'close-mobile-nav') { setMobileNav(false); return; }
+        if (action === 'skip-main') { event.preventDefault(); $('#main').focus(); return; }
         if (action === 'close-overlay') { closeOverlay(); return; }
         if (action === 'open-nav-config') { closeDropdowns(); openConfigDrawer(); return; }
         if (action === 'save-nav') { closeOverlay(); toast('入口配置已保存（演示）。', 'success'); return; }
@@ -4616,7 +6057,15 @@ func Next(state State, picked bool) State {
         if (action === 'search-result') { handleSearchResult(target.dataset.type, target.dataset.id, target.dataset.route); return; }
         if (action === 'toast') { toast(target.dataset.msg || '演示操作', 'info'); return; }
         if (action === 'profile') { openProfileDrawer(); return; }
-        if (action === 'logout') { toast('演示环境：未执行退出登录。', 'info'); closeDropdowns(); return; }
+        if (action === 'logout') {
+          const previewTaskId = state.preview.taskId;
+          const hadPreview = previewTaskId && ['building', 'running', 'error'].includes(state.preview.status);
+          if (hadPreview) closePreview('logout', { silent: true, render: false });
+          toast(hadPreview ? '演示环境：已退出登录，预览沙箱已关闭。' : '演示环境：未执行退出登录。', 'info', hadPreview ? '预览已关闭' : '');
+          closeDropdowns();
+          if (hadPreview && (isPreviewRoute(previewTaskId) || taskIdFromRoute() === previewTaskId)) renderMain();
+          return;
+        }
         if (action === 'project-switch') { openProjectSwitcher(); return; }
         if (action === 'switch-project') { switchProject(id); return; }
         if (action === 'open-project') { openProject(id); return; }
@@ -4651,9 +6100,33 @@ func Next(state State, picked bool) State {
         if (action === 'repo-tab') { state.repoTab = target.dataset.tab; renderMain(); return; }
         if (action === 'repo-file') { state.repoFile = target.dataset.path; state.repoTab = 'code'; renderMain(); return; }
         if (action === 'open-mr-page') { openMrPage(target.dataset.repo, id); return; }
+        if (action === 'mr-tab') { switchMrTab(target.dataset.tab); if (!target.closest('.mr-tabs')) focusMrTab(target.dataset.tab); return; }
+        if (action === 'mr-refresh') { refreshCurrentMr(); return; }
+        if (action === 'mr-retry') { const info = repoRouteInfo(); if (info?.mrNumber) { ensureMrLoaded(info.repoId, info.mrNumber, { refresh: true }); renderMain(); } return; }
+        if (action === 'mr-line-comment') { openLineComposer(target.dataset); return; }
+        if (action === 'mr-line-cancel') { state.mrLineComposer = null; renderMain(); return; }
+        if (action === 'mr-line-submit') { submitLineComment(); return; }
+        if (action === 'mr-open-file') { switchMrTab('files'); focusMrTab('files'); revealMrDiff(target.dataset.path); return; }
+        if (action === 'open-mr-diff-line') { switchMrTab('files'); focusMrTab('files'); revealMrDiff(target.dataset.path, Number(target.dataset.line), target.dataset.side || ''); return; }
+        if (action === 'mr-files-expand') { $$('.mr-diff-files .mr-diff-file').forEach((el) => { el.open = true; }); return; }
+        if (action === 'mr-files-collapse') { $$('.mr-diff-files .mr-diff-file').forEach((el) => { el.open = false; }); return; }
+        if (action === 'mr-commits-expand') { $$('.mr-commit').forEach((el) => { el.open = true; }); return; }
+        if (action === 'mr-commits-collapse') { $$('.mr-commit').forEach((el) => { el.open = false; }); return; }
         if (action === 'back-repo-list') { navigate('#/code'); return; }
-        if (action === 'back-repo-mrs') { state.repoTab = 'mrs'; const info = repoRouteInfo(); if (info) navigate(`#/code/${encodeURIComponent(info.repoId)}`); return; }
+        if (action === 'back-repo-mrs') { state.repoTab = 'mrs'; state.mrTab = 'overview'; state.mrLoad = { key: null, status: 'idle', error: null, fetchedAt: null, seq: 0, promise: null }; state.mrData = null; state.mrLineComposer = null; const info = repoRouteInfo(); if (info) navigate(`#/code/${encodeURIComponent(info.repoId)}`); return; }
         if (action === 'add-mr-comment') { addMrComment(id); return; }
+        if (action === 'request-changes') { openRequestChanges(id); return; }
+        if (action === 'dismiss-changes') { dismissCurrentChanges(id); return; }
+        if (action === 'mr-merge') { openMergeDialog(id); return; }
+        if (action === 'open-task-preview') { closeOverlay(); openTaskPreview(id); return; }
+        if (action === 'back-task-detail') { navigate(`#/tasks/${encodeURIComponent(id)}`); return; }
+        if (action === 'start-task-preview') { startPreview(id); renderMain(); return; }
+        if (action === 'preview-reopen' || action === 'preview-rebuild') { startPreview(id || state.preview.taskId); renderMain(); return; }
+        if (action === 'preview-close') { closePreview('manual'); return; }
+        if (action === 'preview-keepalive') { resetPreviewIdle(); return; }
+        if (action === 'preview-mode') { setPreviewMode(target.dataset.mode); return; }
+        if (action === 'preview-device') { setPreviewDevice(target.dataset.device); return; }
+        if (action === 'preview-open-tab') { openPreviewInNewTab(); return; }
         if (action === 'open-task') { openTaskDrawer(id); return; }
         if (action === 'open-task-page') { closeOverlay(); openTaskPage(id); return; }
         if (action === 'back-task') { backFromTask(); return; }
@@ -4720,7 +6193,7 @@ func Next(state State, picked bool) State {
         if (action === 'open-pipeline-run') { navigate(`#/pipelines/runs/${encodeURIComponent(id)}`); return; }
         if (action === 'open-run') { navigate(`#/pipelines/runs/${encodeURIComponent(id)}`); return; }
         if (action === 'back-service-pipeline') { state.servicePipelineTab = target.dataset.type || 'mr'; navigate(`#/pipelines/service/${encodeURIComponent(id)}`); return; }
-        if (action === 'open-pipeline-mr') { closeOverlay(); navigate(`#/code/${encodeURIComponent(target.dataset.repo)}/mrs/${encodeURIComponent(id.replace(/^!/, ''))}`); return; }
+        if (action === 'open-pipeline-mr') { closeOverlay(); openMrPage(target.dataset.repo, id); return; }
         if (action === 'rerun-pipeline') { rerunPipeline(id); return; }
         if (action === 'run-pipeline') { openPipelineForm(); return; }
         if (action === 'new-mr-run') { openPipelineForm(id); return; }
@@ -4846,7 +6319,8 @@ func Next(state State, picked bool) State {
       else if (type === 'defer-req') submitDefer(form);
       else if (type === 'new-task') submitTask(form);
       else if (type === 'new-release') submitRelease(form);
-      else if (type === 'repo-settings') submitRepoSettings(form);
+      else if (type === 'mr-request-changes') submitMrRequestChanges(form);
+      else if (type === 'mr-merge') submitMrMerge(form);
       else if (type === 'run-pipeline') submitPipeline(form);
       else if (type === 'create-prod-run') submitProdRun(form);
       else if (type === 'save-doc') submitDocEdit(form);
@@ -4876,8 +6350,24 @@ func Next(state State, picked bool) State {
           }
         }
       }
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        const tab = event.target.closest?.('.mr-detail .mr-tabs .mr-tab');
+        if (tab) {
+          event.preventDefault();
+          const tabs = $$('.mr-detail .mr-tabs .mr-tab');
+          let index = tabs.indexOf(tab);
+          if (event.key === 'ArrowRight') index = (index + 1) % tabs.length;
+          else if (event.key === 'ArrowLeft') index = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === 'Home') index = 0;
+          else index = tabs.length - 1;
+          const next = tabs[index];
+          if (next) { switchMrTab(next.dataset.tab); next.focus(); }
+          return;
+        }
+      }
       if (event.key === 'Escape') {
         if ($('#overlay').classList.contains('open')) { closeOverlay(); return; }
+        if ($('#shell').classList.contains('mobile-nav-open')) { setMobileNav(false); return; }
         closeDropdowns();
       }
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-action][tabindex="0"]')) {
@@ -4890,6 +6380,14 @@ func Next(state State, picked bool) State {
       if (!event.target.closest('.search-wrap')) $('#search-results')?.classList.remove('open');
       if (!event.target.closest('.notif-wrap')) $('#notif-dropdown')?.classList.remove('open');
       if (!event.target.closest('.avatar-wrap')) $('#avatar-menu')?.classList.remove('open');
+    });
+
+    window.addEventListener('message', (event) => {
+      if (event.data?.type === 'preview-activity') resetPreviewIdle();
+    });
+
+    document.addEventListener('click', (event) => {
+      if (state.preview.status === 'running' && event.target.closest?.('.preview-page')) resetPreviewIdle();
     });
 
     window.addEventListener('beforeunload', (event) => {
@@ -5136,6 +6634,7 @@ func Next(state State, picked bool) State {
     task.status = '运行中';
     task.progress = 12;
     task.updated = nowTime();
+    markPreviewStaleForTask(task.id);
     closeOverlay();
     renderMain();
     toast('任务已重新入队。', 'info', '重试中');
@@ -5148,16 +6647,143 @@ func Next(state State, picked bool) State {
     }, 1800);
   }
 
-  function approveMr(id) {
-    const mr = MRS.find((item) => item.id === id);
-    if (!mr) return;
-    mr.status = '已批准';
-    const review = mr.checks.find((check) => check.name === 'review');
-    if (review) review.status = '成功';
-    closeOverlay();
+  function openLineComposer(data) {
+    state.mrLineComposer = {
+      path: data.path,
+      side: data.side || 'new',
+      line: Number(data.line) || 0,
+      sha: data.sha || '',
+      code: data.text || '',
+      draft: ''
+    };
     renderMain();
-    toast(`${mr.id} 已批准，等待合并。`, 'success', 'MR 已批准');
-    audit('批准合并请求', mr.id, '成功', { after: { status: '已批准' } });
+    setTimeout(() => document.querySelector('#mr-line-input')?.focus(), 0);
+  }
+
+  async function submitLineComment() {
+    const composer = state.mrLineComposer;
+    const input = document.querySelector('#mr-line-input');
+    const body = input ? input.value.trim() : '';
+    if (!composer) return;
+    if (!body) { toast('请输入行评论内容。', 'warning'); if (input) input.focus(); return; }
+    const info = repoRouteInfo();
+    if (!info?.mrNumber) return;
+    try {
+      await mockBff.addLineComment(info.repoId, `!${info.mrNumber}`, { ...composer, body });
+      state.mrLineComposer = null;
+      state.mrTab = 'files';
+      await refreshCurrentMr({ refresh: true });
+      toast('行评论已写入 Gitea review（演示）。', 'success', '评论已添加');
+      audit('评论合并请求行', `${info.repoId}#${composer.path}:${composer.line}`, '成功', { after: { content: body, side: composer.side } });
+    } catch (error) {
+      showMockBffError(error, '行评论失败');
+    }
+  }
+
+  function openRequestChanges(id) {
+    const mr = getCurrentMr(id);
+    if (!mr) return;
+    openPanel({
+      title: '请求修改',
+      sub: `${mr.id} · ${mr.title}`,
+      variant: 'modal',
+      body: `<form id="mr-request-form" data-form="mr-request-changes" data-id="${mr.id}">
+        <div class="field"><label for="mr-request-body">修改说明 <span class="req">*</span></label><textarea id="mr-request-body" name="body" class="textarea" rows="4" maxlength="1000" required placeholder="说明需要修改的内容、原因或验收点…"></textarea><div class="form-hint">提交后 MR 状态变为“待修改”，合并被阻断；撤回修改请求或 Agent 修复后可重新批准。</div></div>
+      </form>`,
+      footer: `<button class="btn btn-outline" type="button" data-action="close-overlay">取消</button><button class="btn btn-danger" type="submit" form="mr-request-form">提交修改请求</button>`
+    });
+  }
+
+  async function submitMrRequestChanges(form) {
+    const data = new FormData(form);
+    const body = String(data.get('body') || '').trim();
+    const mr = getCurrentMr(String(form.dataset.id || ''));
+    if (!mr) return;
+    if (!body) { toast('请填写修改说明。', 'warning'); return; }
+    try {
+      await mockBff.submitReview(mr.repoId, mr.id, { event: 'REQUEST_CHANGES', body });
+      closeOverlay();
+      state.mrTab = 'discussion';
+      await refreshCurrentMr({ refresh: true });
+      toast('已提交修改请求，合并被阻断。', 'warning', '请求修改');
+      audit('请求修改合并请求', mr.id, '成功', { after: { status: '待修改' } });
+    } catch (error) {
+      showMockBffError(error, '提交修改请求失败');
+    }
+  }
+
+  async function dismissCurrentChanges(id) {
+    const mr = getCurrentMr(id);
+    if (!mr) return;
+    try {
+      await mockBff.dismissChanges(mr.repoId, mr.id);
+      state.mrTab = 'discussion';
+      await refreshCurrentMr({ refresh: true });
+      toast('已撤回修改请求。', 'success', '已撤回');
+      audit('撤回修改请求', mr.id, '成功');
+    } catch (error) {
+      showMockBffError(error, '撤回失败');
+    }
+  }
+
+  function openMergeDialog(id) {
+    const mr = getCurrentMr(id);
+    if (!mr) return;
+    const readiness = mockBff.readiness(mr);
+    const blockers = readiness.blockers.map((blocker) => `<li class="mr-blocker"><b>${esc(blocker.label)}</b>${blocker.detail ? `<span>${esc(blocker.detail)}</span>` : ''}</li>`).join('');
+    openPanel({
+      title: '合并 MR',
+      sub: `${mr.id} · ${mr.title}`,
+      variant: 'modal',
+      body: `<form id="mr-merge-form" data-form="mr-merge" data-id="${mr.id}">
+        <div class="mr-merge-readiness ${readiness.ready ? 'ready' : 'blocked'}"><div class="mr-merge-readiness-head">${readiness.ready ? '检查通过，可以合并' : '暂不可合并'}</div>${blockers ? `<ul class="mr-blockers">${blockers}</ul>` : '<p class="form-hint">审批、流水线与冲突检查均通过。</p>'}</div>
+        <div class="field-row">
+          <div class="field"><label for="mr-merge-method">合并方式</label><select id="mr-merge-method" name="method" class="select"><option value="squash">Squash（推荐）</option><option value="merge">Merge commit</option><option value="rebase">Rebase</option></select></div>
+          <div class="field"><label for="mr-merge-message">合并说明</label><input id="mr-merge-message" name="message" class="input" maxlength="200" placeholder="可选，写入合并提交说明"></div>
+        </div>
+        <label class="check-row"><input type="checkbox" name="deleteBranch" checked> 合并后删除源分支 <code>${esc(mr.source)}</code></label>
+        <div class="form-hint">合并以当前用户身份写回 Gitea；Agent bot 不能合并。</div>
+      </form>`,
+      footer: `<button class="btn btn-outline" type="button" data-action="close-overlay">取消</button><button class="btn btn-primary" type="submit" form="mr-merge-form" ${readiness.ready ? '' : 'disabled'}>${icon('check', 14)} 确认合并</button>`
+    });
+  }
+
+  async function submitMrMerge(form) {
+    const data = new FormData(form);
+    const mr = getCurrentMr(String(form.dataset.id || ''));
+    if (!mr) return;
+    try {
+      await mockBff.mergeMr(mr.repoId, mr.id, {
+        method: String(data.get('method') || 'squash'),
+        deleteBranch: data.get('deleteBranch') === 'on',
+        message: String(data.get('message') || '').trim()
+      });
+      closeOverlay();
+      state.mrTab = 'overview';
+      await refreshCurrentMr({ refresh: true });
+      toast(`${mr.id} 已合并。`, 'success', '合并完成');
+      audit('合并合并请求', mr.id, '成功', { after: { status: '已合并', method: data.get('method') } });
+    } catch (error) {
+      if (error.code === 'MERGE_BLOCKED' && Array.isArray(error.details)) {
+        toast(error.details.map((item) => item.label).join('；'), 'warning', '合并被阻断');
+      } else {
+        showMockBffError(error, '合并失败');
+      }
+    }
+  }
+
+  async function approveMr(id) {
+    const mr = getCurrentMr(id);
+    if (!mr) return;
+    try {
+      await mockBff.submitReview(mr.repoId, mr.id, { event: 'APPROVED' });
+      state.mrTab = 'discussion';
+      await refreshCurrentMr({ refresh: true });
+      toast(`${mr.id} 已批准，等待合并。`, 'success', 'MR 已批准');
+      audit('批准合并请求', mr.id, '成功', { after: { status: '已批准' } });
+    } catch (error) {
+      showMockBffError(error, '批准失败');
+    }
   }
 
   function rebuildIndex() {
@@ -5602,7 +7228,7 @@ func Next(state State, picked bool) State {
     if (!/^[A-Z][A-Z0-9-]{1,15}$/.test(code)) { toast('项目标识需以字母开头，2–16 位大写字母、数字或连字符。', 'warning'); return; }
     if (PROJECTS.some((project) => project.code === code)) { toast(`项目标识 ${code} 已被占用，请更换。`, 'warning'); return; }
 
-    const palette = ['#2563eb', '#06b6d4', '#8b5cf6', '#0ea5e9', '#14b8a6', '#f59e0b'];
+    const palette = ['#175cd3', '#0e9384', '#4e5ba6', '#0e7090', '#107569', '#b54708'];
     const color = palette[PROJECTS.length % palette.length];
     const projectId = `p-${++state.projectSeq}`;
     const iterationId = `it-${++state.iterationSeq}`;
@@ -5861,40 +7487,22 @@ func Next(state State, picked bool) State {
     toast(target ? `${req.id} 已关联发布 ${target.name}。` : `${req.id} 已解除发布关联。`, 'success', '发布关联已更新');
   }
 
-  function submitRepoSettings(form) {
-    const data = new FormData(form);
-    const repo = repoById(String(data.get('repoId') || ''));
-    if (!repo) return;
-    const name = String(data.get('name') || '').trim();
-    const description = String(data.get('description') || '').trim();
-    const defaultBranch = String(data.get('defaultBranch') || '');
-    const visibility = String(data.get('visibility') || '');
-    if (!name) { toast('请填写仓库名称。', 'warning'); return; }
-    if (!repoBranches(repo).includes(defaultBranch)) { toast('默认分支不合法。', 'warning'); return; }
-    if (!['私有', '公开'].includes(visibility)) { toast('可见性不合法。', 'warning'); return; }
-    const before = { name: repo.name, description: repo.description, defaultBranch: repo.defaultBranch, visibility: repo.visibility };
-    repo.name = name;
-    repo.path = `platform/${name}`;
-    repo.description = description;
-    repo.defaultBranch = defaultBranch;
-    repo.visibility = visibility;
-    state.repoBranch = defaultBranch;
-    audit('更新代码仓配置', repo.id, '成功', { before, after: { name, description, defaultBranch, visibility } });
-    renderMain();
-    toast('代码仓配置已保存。', 'success', '配置已更新');
-  }
-
-  function addMrComment(id) {
-    const mr = MRS.find((item) => item.id === id);
+  async function addMrComment(id) {
+    const mr = getCurrentMr(id);
     if (!mr) return;
     const input = document.querySelector('#mr-comment-input');
     const content = input ? input.value.trim() : '';
     if (!content) { toast('请输入评论内容。', 'warning'); if (input) input.focus(); return; }
-    mr.comments.push({ id: `MC-${++state.mrCommentSeq}`, author: '张明', time: nowTime(), kind: 'comment', content });
-    audit('评论合并请求', mr.id, '成功', { after: { content } });
-    renderMain();
-    toast('评论已发布。', 'success', '评论已添加');
-    setTimeout(() => { const box = document.querySelector('#mr-conversation'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, 0);
+    try {
+      await mockBff.postComment(mr.repoId, mr.id, content);
+      state.mrTab = 'discussion';
+      await refreshCurrentMr({ refresh: true });
+      toast('评论已写入 Gitea（演示）。', 'success', '评论已添加');
+      audit('评论合并请求', mr.id, '成功', { after: { content } });
+      setTimeout(() => { const box = document.querySelector('#mr-conversation'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, 0);
+    } catch (error) {
+      showMockBffError(error, '评论失败');
+    }
   }
 
   function submitRelease(form) {
@@ -6159,7 +7767,7 @@ func Next(state State, picked bool) State {
     const role = String(data.get('role') || 'Developer');
     const project = String(data.get('project') || '');
     if (!name || !username) { toast('请填写姓名与用户名。', 'warning'); return; }
-    USERS.push({ id: `u-${++state.userSeq}`, name, username, role, projects: [project], mfa: role === '平台管理员' ? '已启用' : '未启用', status: '活跃', lastLogin: '—', color: '#2563eb', email: `${username}@example.com` });
+    USERS.push({ id: `u-${++state.userSeq}`, name, username, role, projects: [project], mfa: role === '平台管理员' ? '已启用' : '未启用', status: '活跃', lastLogin: '—', color: '#175cd3', email: `${username}@example.com` });
     audit('创建用户', `user:${username}`, '成功', { role, project });
     closeOverlay();
     renderMain();
@@ -6167,7 +7775,19 @@ func Next(state State, picked bool) State {
   }
 
   /* ---------------- router ---------------- */
+  function setMobileNav(open) {
+    const shell = $('#shell');
+    if (!shell) return;
+    shell.classList.toggle('mobile-nav-open', open);
+    const toggle = $('.mobile-nav-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? '关闭项目导航' : '打开项目导航');
+    }
+  }
+
   function navigate(route, options = {}) {
+    setMobileNav(false);
     closeDropdowns();
     if (!options.force && route !== state.route && guardDocNavigation(route)) return;
     closeOverlay();

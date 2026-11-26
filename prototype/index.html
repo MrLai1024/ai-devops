@@ -4,14 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="AI DevOps 平台原型：把需求、Agent 任务、代码仓、知识库与流水线放在同一个交付工作台。">
+  <meta property="og:title" content="AI DevOps · 项目空间">
+  <meta property="og:description" content="从需求到发布的 Agent 协同交付工作台。">
+  <meta property="og:type" content="website">
   <title>AI DevOps · 项目空间</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-action="skip-main">跳到主要内容</a>
   <div class="app">
     <header class="topbar" id="topbar">
+      <button class="icon-btn mobile-nav-toggle" type="button" data-action="toggle-mobile-nav" aria-label="打开项目导航" aria-expanded="false" aria-controls="sidebar">
+        <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"></path>
+        </svg>
+      </button>
       <a class="brand" href="#/projects" aria-label="AI DevOps 首页">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8.5 12 4l8 4.5-8 4.5-8-4.5Z"></path>
+            <path d="m4 12.5 8 4.5 8-4.5"></path>
+            <path d="m4 16.5 8 4.5 8-4.5"></path>
+          </svg>
+        </span>
         <span class="brand-name">AI DevOps</span>
       </a>
 
@@ -50,6 +67,7 @@
     </header>
 
     <div class="shell" id="shell">
+      <div class="mobile-nav-backdrop" data-action="close-mobile-nav"></div>
       <aside class="sidebar" id="sidebar"></aside>
       <main class="main" id="main" tabindex="-1"></main>
     </div>
