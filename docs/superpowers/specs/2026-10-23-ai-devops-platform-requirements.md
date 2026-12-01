@@ -2,6 +2,7 @@
 
 > 版本：v0.1（评审稿）  
 > 日期：2026-10-23  
+> 最近修订：2026-11-30（test/prod 由两套独立集群改为同一套 K8s 集群内的 namespace；环境部分与 2026-11-24 精简流水线基线对齐）  
 > 状态：待评审  
 > 配套设计：[AI DevOps 平台总体设计方案](2026-10-23-ai-devops-platform-design.md)  
 > 需求编号：`FR-<域>-<序号>`、`NFR-<属性>-<序号>`、`IR-<接口>-<序号>`、`DR-<数据>-<序号>`  
@@ -112,7 +113,7 @@
 | 术语 | 含义 |
 |---|---|
 | 平台平面 | 平台自身所在的单套运行环境 |
-| 生成应用运行平面 | 承载 AI 生成应用的 test/prod 两套独立 K8s 集群 |
+| 生成应用运行平面 | 承载 AI 生成应用的 test/prod namespace；与平台共用一套 K8s 集群，按服务隔离 |
 | 前端微应用 | 平台 UI 的 4 个子应用 |
 | 生成应用 | AI 生成并部署到 test/prod 的业务应用 |
 | 能力 | 平台内置 API 的元数据描述，可以 REST 或 MCP 暴露 |
@@ -344,8 +345,8 @@ flowchart LR
 
 | ID | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
-| FR-RUNTIME-001 | test/prod 两套独立 K8s 集群，独立 etcd/网络/凭据 | M | 单环境故障不影响另一环境 |
-| FR-RUNTIME-002 | 每应用每环境一个 namespace，配 ResourceQuota/LimitRange/NetworkPolicy/PDB | M | 超配额拒绝；跨 namespace 默认拒绝 |
+| FR-RUNTIME-001 | test/prod 在同一套 K8s 集群内以 namespace 隔离；每服务独立 ServiceAccount、Secret、NetworkPolicy 与镜像拉取凭据 | M | 跨 namespace 默认拒绝；namespace 级故障尽量不扩散；接受集群级故障同时影响 test/prod |
+| FR-RUNTIME-002 | 每服务每环境一个 namespace，配 ResourceQuota/LimitRange/NetworkPolicy/PDB | M | 超配额拒绝；跨 namespace 默认拒绝 |
 | FR-RUNTIME-003 | 应用运行时契约：健康检查、指标、OTEL、结构化日志、优雅停机 | M | 模板应用通过契约检查 |
 | FR-RUNTIME-004 | 统一域名：prod `<app>.<project>.apps.<domain>`；test 加 `.test` | M | 域名可解析；通配符 TLS 有效 |
 | FR-RUNTIME-005 | Nginx/Ingress 按 Host 路由；RouteMgmt 是 Host→服务唯一事实源 | M | 路由变更审计；冲突被拒 |
@@ -538,7 +539,7 @@ flowchart LR
 | NFR-REL-004 | PostgreSQL 3 实例、Redis HA、MinIO 纠删码、Qdrant 副本 | 主备切换演练通过 |
 | NFR-REL-005 | 备份与 PITR；季度恢复演练（D-08 待决策：Gitea/RPO） | 元数据/app-data RPO ≤15 分钟、RTO ≤2 小时 |
 | NFR-REL-006 | 按数据类发布 RPO/RTO；SPOF 登记册（D-08 待决策） | 代码/镜像/向量等分级承诺；SPOF 有 owner/演练 |
-| NFR-REL-007 | 故障边界：控制面故障不影响已部署应用；数据面故障明确降级 | 故障注入验证 |
+| NFR-REL-007 | 故障边界：控制面故障不影响已部署应用；数据面故障明确降级；接受单集群故障同时影响平台与 test/prod | 故障注入验证；集群级故障预案可执行 |
 | NFR-REL-008 | 运行面容忍窗口与 break-glass 回滚 | 平台故障时仍可告警/回滚 |
 
 ### 4.8 安全性 / 隐私
@@ -704,7 +705,7 @@ flowchart LR
 | QA-13 | 隐私 | 提示词含密钥 | 脱敏、不写日志 | NFR-PRIV-002 |
 | QA-14 | 可构建性 | 新服务从模板创建 | 1 天内上线 | NFR-BUILD-003 |
 | QA-15 | 可重用性 | 新应用从模板创建 | 1 小时内跑通 test | NFR-REUSE-003 |
-| QA-16 | 故障域 | test 跑飞查询/磁盘写满 | prod SLO 不受影响（若采用隔离） | NFR-REL-007/DR-007 |
+| QA-16 | 故障域 | test namespace 跑飞查询/写满配额 | prod SLO 尽量不受影响；节点级资源耗尽可能影响同集群 prod | NFR-REL-007/DR-007 |
 | QA-17 | 供应链 | 恶意 Dockerfile/依赖 | 无法读取平台/prod 凭据 | NFR-SUPPLY-004/FR-CICD-003 |
 | QA-18 | 审批 | 审批后替换 digest | 晋升失效/被拒 | FR-CICD-006 |
 | QA-19 | 生成应用鉴权 | A 应用 token 调 B；未认证访问 | 401/403 | FR-RUNTIME-006/FR-AUTH-008 |
@@ -751,7 +752,7 @@ flowchart LR
 
 | ID | 问题 | 影响 | 推荐默认 | 状态 |
 |---|---|---|---|---|
-| D-01 | test/prod 共用一套 app-data 是否满足隔离要求 | test 跑飞可能影响 prod；与“单环境故障只影响该环境”冲突 | 保留共享，但强制独立 database/role/配额/statement_timeout；prod 关键应用独立实例 | 待决策 |
+| D-01 | test/prod 共用一套 app-data 是否满足隔离要求 | 单套集群下 test 跑飞会同时冲击 prod；共享 app-data 会进一步放大跨环境影响 | 保留共享，但强制独立 database/role/配额/statement_timeout；prod 关键应用独立实例 | 待决策 |
 | D-02 | 构建平面是否独立于平台服务 | 恶意代码/依赖可能读取平台凭据 | 平台集群内专用构建节点池 + gVisor + 无平台 SA + 出站白名单；条件允许时独立集群 | 已按推荐默认写入设计，待确认 |
 | D-03 | KEK 是否允许 K8s Secret | 集群被攻破即全部凭据失守 | 强制外部 KMS/HSM/Vault；K8s Secret 仅本地开发 | 已按推荐默认写入设计，待确认 |
 | D-04 | prod 晋升审批 owner | CICD/TaskSched 双 owner 可能导致绕过 | CICD Promotion 唯一 owner；发起人≠审批人；绑定 digest | 已按推荐默认写入设计，待确认 |

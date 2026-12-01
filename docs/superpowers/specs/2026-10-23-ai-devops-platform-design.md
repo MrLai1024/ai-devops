@@ -2,6 +2,7 @@
 
 > 版本：v0.1（评审稿）  
 > 日期：2026-10-23  
+> 最近修订：2026-11-30（test/prod 由两套独立集群改为同一套 K8s 集群内的 namespace；观测改为单集群采集；环境与观测部分与 2026-11-24 精简流水线基线对齐）  
 > 状态：待评审  
 > 范围：平台总体架构、核心服务、Agent 层、生成应用运行平面、非功能设计与实施路线  
 > 配套需求：[AI DevOps 平台需求规格说明书](2026-10-23-ai-devops-platform-requirements.md)
@@ -13,7 +14,7 @@
 - **平台定位**：以 AI Agent 为核心的全链路软件交付基座，覆盖需求分析 → 方案设计 → 代码开发 → 自动化测试 → 制品构建 → 部署发布 → 应用运维，并支持已生成应用的增量迭代；区别于 Coze、Multica 等应用搭建器。
 - **平台自身只部署一套环境**；test / prod 是 AI 生成应用的运行环境，不是平台的双环境。
 - 平台采用**领域微服务**：8 个 Go 服务独立部署、独立数据库，服务间使用 gRPC + 事件驱动。
-- Agent 层独立部署，包含编排、四类业务 Agent、Coding Agent、Embedding 与 LLM Gateway；沙箱运行在平台集群的独立节点池。
+- Agent 层独立部署，包含编排、四类业务 Agent、Coding Agent、Embedding 与 LLM Gateway；沙箱运行在平台所在 K8s 集群的独立节点池。
 - 能力仅纳管**平台内置 API**，通过 `enable_rest` / `enable_mcp` 双开关控制；MCP 由 UniGateway 统一暴露并支持策略热加载。
 - 用户使用平台发放的**虚拟账号，一人一号**；Gitea / K8s / LLM 等底层凭据由平台托管；不做企业 SSO 和强多租户，按项目做 RBAC 与审计。
 - Agent **半自动**：可提交分支与 MR、自动部署 test；prod 晋升必须人工审批；沙箱不持有 prod 凭据。
@@ -33,7 +34,7 @@
 
 原架构图给出的是逻辑架构。本方案对其进行两处关键修订：
 
-1. **平台平面与生成应用运行平面分离**。平台自身单环境；test / prod 只属于生成应用。
+1. **平台平面与生成应用运行平面逻辑分离**。平台自身单环境；test / prod 只属于生成应用；二者共用一套 K8s 集群，按 namespace 隔离。
 2. **存储按用途分层**。平台元数据与生成应用数据分库，避免平台运维动作影响生成应用。
 
 ### 1.2 设计目标
@@ -55,7 +56,7 @@
 | 维度 | 约束 / 假设 |
 |---|---|
 | 用户与账号 | 平台自建虚拟账号，一人一号；底层系统凭据由平台托管；不做企业 SSO、不做强多租户 |
-| 环境 | 平台单环境；生成应用使用 test、prod 两套独立 K8s 集群 |
+| 环境 | 平台单环境；平台与生成应用共用一套 K8s 集群，生成应用按服务使用独立 test、prod namespace |
 | Agent 权限 | 半自动：分支/MR、test 自动部署；prod 晋升人工审批；沙箱无 prod 凭据 |
 | 迭代模式 | 首次生成与后续增量迭代共用同一条交付流水线；增量变更必须做影响分析与回归 |
 | LLM | 允许调用外部 DeepSeek API；必须脱敏、审计、限额；LLM Gateway 可插拔 |
@@ -81,7 +82,7 @@
 | 术语 | 含义 |
 |---|---|
 | 平台平面 | 平台自身所在的单套运行环境，含 Go 微服务、Agent、沙箱、平台数据与可观测 |
-| 生成应用运行平面 | 承载 AI 生成业务应用的 test / prod 两套独立 K8s 集群 |
+| 生成应用运行平面 | 承载 AI 生成业务应用的 test / prod namespace；与平台共用一套 K8s 集群，按服务隔离 |
 | 前端微应用 | 平台 UI 的 4 个子应用：项目/需求、流水线编排、能力配置、可观测大盘 |
 | 生成应用 | AI 生成并部署到 test / prod 的业务应用，不指前端微应用；统一通过平台域名体系访问 |
 | 增量迭代 | 对已生成应用发起变更需求，经影响分析、增量编码、回归测试后再次发布 |
@@ -100,10 +101,10 @@
 
 | 平面 | 承载内容 | 环境 | 故障影响 |
 |---|---|---|---|
-| **平台平面** | Nginx、8 个 Go 服务、Agent 层、沙箱池、平台元数据、可观测、Gitea、Harbor | 单套 | 控制面故障影响 UI/Agent/发布/观测；数据面（app-data/Redis/OSS）故障会影响生成应用 |
-| **生成应用运行平面** | 生成应用 Pod、Ingress、命名空间、kube-state-metrics | test / prod 两套独立集群 | 单环境故障只影响该环境应用 |
+| **平台平面** | Nginx、8 个 Go 服务、Agent 层、沙箱池、平台元数据、可观测、Gitea、Harbor | 同一 K8s 集群的 `platform-*` namespace | 控制面故障影响 UI/Agent/发布/观测；数据面（app-data/Redis/OSS）故障会影响生成应用 |
+| **生成应用运行平面** | 生成应用 Pod、Ingress、每服务 test/prod namespace、kube-state-metrics | 同一 K8s 集群的 `app-<project>-<service>-<env>` namespace | namespace 级故障局限在该 namespace；集群级故障同时影响 test/prod |
 
-平台平面内部再分控制面与数据面：Go 服务、Agent 为控制面；PostgreSQL、Redis、OSS、Qdrant、Gitea、Harbor 为数据面。生成应用的 `app-data` 与平台元数据分库，形成独立的故障域。
+两个平面是逻辑划分，物理上共用一套 K8s 集群；平台与生成应用通过 namespace、NetworkPolicy、ResourceQuota、PriorityClass 隔离。平台平面内部再分控制面与数据面：Go 服务、Agent 为控制面；PostgreSQL、Redis、OSS、Qdrant、Gitea、Harbor 为数据面。生成应用的 `app-data` 与平台元数据分库，形成独立的故障域；但集群本身不是独立故障域，集群级故障会同时影响两个平面。
 
 ### 2.2 逻辑架构图
 
@@ -157,12 +158,12 @@ flowchart TB
         AlertMgr["Alertmanager"]
     end
 
-    subgraph Runtime["生成应用运行平面"]
-        TestCluster["test K8s 集群"]
-        ProdCluster["prod K8s 集群"]
+    subgraph Runtime["生成应用运行平面（与平台同一 K8s 集群）"]
+        TestNS["test namespace<br/>每服务独立"]
+        ProdNS["prod namespace<br/>每服务独立"]
         TestApp["生成应用 Pod"]
         ProdApp["生成应用 Pod"]
-        KubeMetrics["kube-state-metrics<br/>各运行集群"]
+        KubeMetrics["kube-state-metrics<br/>集群内一套"]
     end
 
     DeepSeek["DeepSeek API（外部）"]
@@ -211,12 +212,12 @@ flowchart TB
     AgentOrch --> Qdrant
     AgentWorkers --> Qdrant
 
-    CICD --> TestCluster
-    CICD --> ProdCluster
-    TestCluster --> TestApp
-    ProdCluster --> ProdApp
-    TestCluster --> KubeMetrics
-    ProdCluster --> KubeMetrics
+    CICD --> TestNS
+    CICD --> ProdNS
+    TestNS --> TestApp
+    ProdNS --> ProdApp
+    TestApp --> KubeMetrics
+    ProdApp --> KubeMetrics
     KubeMetrics --> Prom
     TestApp --> AppDataPG
     ProdApp --> AppDataPG
@@ -269,12 +270,12 @@ flowchart TB
 | 数据 | Qdrant | 副本 / 分片 | RAG 向量库 |
 | 数据 | Gitea | 1 主 + 备份 | 唯一代码仓 |
 | 数据 | Harbor | ≥2 | 镜像、SBOM、签名 |
-| 可观测 | OTEL Collector | DaemonSet + Gateway | 两平面采集 |
+| 可观测 | OTEL Collector | DaemonSet + Gateway | 平台与生成应用统一采集 |
 | 可观测 | Prometheus / Loki / Jaeger / Grafana / Alertmanager | 按保留期与容量 | 平台统一观测 |
 | 可观测 | LangFuse | ≥2 | LLM 调用观测与评测 |
 | 前端 | 基座 + 4 个微应用 | 静态多副本 | 独立构建、独立发布 |
-| 运行面 | test / prod K8s 集群 | 各 1 套 | 生成应用运行；含 ingress、OTEL、kube-state-metrics |
-| 交付 | Argo CD | 平台平面 | 管理 test / prod 的 GitOps 部署 |
+| 运行面 | test / prod namespace | 每服务各 1 对 | 生成应用运行；共用集群 ingress、OTEL、kube-state-metrics |
+| 交付 | Argo CD | 平台平面 | 管理 test / prod namespace 的 GitOps 部署 |
 
 ### 2.4 与原架构图的映射与差异
 
@@ -286,7 +287,7 @@ flowchart TB
 | Nginx 接入网关 | 平台接入层 | 增加 WAF / TLS / 静态资源 |
 | GoCore 8 个服务 | 8 个独立 Go 微服务 | 职责与名称保留；部署形态改为独立服务 |
 | PostgreSQL / Redis / OSS / Gitea / Qdrant | 平台数据面 | 全部保留；PostgreSQL 拆为元数据与 app-data |
-| 可观测 7 件套 | 平台平面 | 全部保留；统一采集两平面 |
+| 可观测 7 件套 | 平台平面 | 全部保留；统一采集平台与生成应用 |
 | CapManager 双开关 + 热加载 | 6.2 / 6.5 | 语义保持一致 |
 | CodingAgent → UniGateway | 保留 | Agent 经统一网关调能力 |
 | 发布链路 | 保留 | 代码提交 → test 验证 → 晋升 prod |
@@ -333,6 +334,7 @@ flowchart TB
 | ADR-010 | MVP 不引入服务网格 | 降低复杂度 | mTLS/流量治理能力较弱 |
 | ADR-011 | 生成应用用 Argo CD GitOps | 审计、漂移检测、回滚 | 增加 Argo CD 运维 |
 | ADR-012 | 沙箱使用 gVisor | 强隔离，防逃逸 | 启动开销、兼容性限制 |
+| ADR-013 | test/prod 与平台共用一套 K8s 集群，按 namespace 隔离 | 个人项目控制成本与运维复杂度；与精简流水线基线一致 | 集群级故障同时影响平台与 test/prod；隔离强度低于独立集群 |
 
 ---
 
@@ -483,7 +485,7 @@ Agent 访问业务数据必须经 UniGateway（REST / MCP），使用 TaskSched 
 
 - 独立节点池 + gVisor runtimeClass；单任务 Pod；任务结束销毁。普通业务 Pod 仍使用 containerd，沙箱 Pod 由 containerd 调用 runsc，不改变原 K8s 运行时。
 - 安全基线：非 root、只读根文件系统、seccomp、AppArmor、资源 limits、emptyDir 工作区、TTL、activeDeadlineSeconds。
-- 网络：默认拒绝出站；按需放行 LLM Gateway、UniGateway、包仓库；禁止访问 prod 集群、平台数据库、K8s API。
+- 网络：默认拒绝出站；按需放行 LLM Gateway、UniGateway、包仓库；禁止访问 prod namespace、平台数据库、K8s API。
 - 凭据：不注入 K8s ServiceAccount Token；不注入 prod 凭据；只允许 coding-agent 持有任务令牌，沙箱只执行命令。
 - 沙箱 Agent：本地 gRPC 接口，提供 exec / read / write / list；命令白名单 + 黑名单；输出截断；超时杀进程。
 - 预热池：只预热 Pod 与镜像，不保留源码；每任务挂载全新工作卷，任务结束销毁卷或加密销毁；池耗尽时按需创建，限制并发。
@@ -532,10 +534,12 @@ Agent 访问业务数据必须经 UniGateway（REST / MCP），使用 TaskSched 
 
 ### 5.1 集群与命名空间
 
-- test、prod 两套独立 K8s 集群；独立 etcd、网络、存储与凭据。
-- 每个生成应用每个环境一个 namespace：`app-<project>-<env>`；配 ResourceQuota、LimitRange、NetworkPolicy、PDB。
-- 平台 CICD 使用受限 ServiceAccount 在 test 运行集群操作目标 namespace；prod 仅允许 Argo CD 以受控身份同步；禁止 cluster-admin。
+- 平台与生成应用共用一套轻量 K8s 集群（k3s 或现有集群）；不再为 test、prod 分别建设集群，不依赖独立 etcd、网络、存储与凭据。
+- 每个服务每个环境一个 namespace：`app-<project>-<service>-<env>`；配 ResourceQuota、LimitRange、NetworkPolicy、PDB。
+- test / prod 隔离依赖 namespace 级 NetworkPolicy、独立 ServiceAccount 与 Secret、入口 Host 与镜像拉取凭据；prod namespace 默认拒绝来自 test namespace 的入站。
+- 平台 CICD 使用受限 ServiceAccount 在 test namespace 操作；prod 仅允许 Argo CD 以受控身份同步；禁止 cluster-admin。
 - Argo CD 用 AppProject 限定可部署的仓库、namespace、资源类型。
+- 单集群意味着集群级故障同时影响平台与 test/prod；通过多可用区、PDB、备份与快速重建降低影响，不再承诺“单环境故障不影响另一环境”。
 
 ### 5.2 应用运行时契约
 
@@ -595,11 +599,13 @@ MVP 默认支持一种参考栈（默认 Go 后端 + React 前端，可替换）
 
 ### 5.7 可观测
 
-- 每个运行集群部署 OTEL Collector + kube-state-metrics；遥测回传平台。
-- 指标：请求量、错误率、延迟、饱和度、Pod 重启、资源使用、JVM/Go 运行时。
-- 日志：Loki；按 project_id / app_id / env 索引；保留 30 天热、180 天冷。
-- 链路：Jaeger；采样率可调；慢请求全采样。
-- 告警：按应用 / 环境配置；路由到项目 Owner；Alertmanager 去重、抑制、升级。
+- 单套 K8s 集群部署一套 OTEL Collector（DaemonSet + Gateway）与 kube-state-metrics；平台与生成应用共用采集，通过 namespace 与 resource attributes 注入 `project_id`、`app_id`、`service_id`、`env`、`task_id`。
+- 指标：请求量、错误率、延迟、饱和度、Pod 重启、资源使用、JVM/Go 运行时；平台组件与生成应用分大盘，生成应用按 `app + env` 聚合。
+- 日志：Loki；按 project_id / app_id / service_id / env / namespace 索引；保留 30 天热、180 天冷；流水线阶段日志按精简基线保留 7 天。
+- 链路：Jaeger；采样率可调；慢请求全采样；trace_id 贯穿平台服务、Agent、LLM 与生成应用。
+- 告警：按应用 / 环境（namespace）配置；路由到项目 Owner；Alertmanager 去重、抑制、升级；prod 告警默认更高优先级。
+- 隔离：观测栈运行在 `platform-observability` namespace，配置 ResourceQuota 与高 PriorityClass，避免与生成应用争抢；Grafana / Loki / Jaeger 查询按项目授权，禁止跨项目查看。
+- 故障：观测栈不可用时应用继续服务，采集端本地缓冲，恢复后补传；集群级故障会同时影响平台与 test/prod，观测栈需独立容量与 dead-man's switch 告警。
 
 ### 5.8 故障边界
 
@@ -611,7 +617,8 @@ MVP 默认支持一种参考栈（默认 Go 后端 + React 前端，可替换）
 | 可观测故障 | 应用继续服务，失去遥测 | 本地缓冲；恢复后补传 |
 | Gitea 故障 | 代码读写、MR 受影响 | 队列重试；只读缓存 |
 | 平台数据面（app-data/Redis/OSS）故障 | 依赖该数据的生成应用受影响 | app-data 独立 HA、配额、备份；prod 关键应用可升级独立实例 |
-| 运行集群故障 | 该环境应用受影响 | 多可用区；PDB；备份；重建 |
+| test namespace 资源耗尽或配置错误 | 同集群 prod 可能受节点资源影响 | ResourceQuota / LimitRange / PriorityClass；prod 关键应用固定节点池（可选）；NetworkPolicy 隔离 |
+| K8s 集群故障 | 平台与 test/prod 应用同时受影响 | 接受单集群取舍；多可用区；PDB；Velero + 清单备份；快速重建 |
 
 ---
 
@@ -865,7 +872,7 @@ sequenceDiagram
     participant SB as Sandbox
     participant DR as DocRepo
     participant CI as CICD
-    participant TC as test 集群
+    participant TC as test namespace
 
     User->>TS: 确认开发任务
     TS->>AO: 派发 coding 任务
@@ -1116,7 +1123,7 @@ ReleaseItem：`PENDING → DEPLOYING → SUCCEEDED / FAILED / BLOCKED / ROLLED_B
 - 备份：每日全量 + PITR；每季度恢复演练；平台元数据与 app-data RPO ≤15 分钟、RTO ≤2 小时；代码/镜像/向量等按 13.4 分数据类承诺。
 - SLO + 错误预算；燃烧率告警；故障复盘。
 - 混沌实验：Pod 杀、节点故障、依赖超时、Redis 故障、DB 主备切换。
-- 故障边界：平台控制面故障不影响已部署生成应用；app-data 独立 HA，但仍属平台数据面，故障会影响生成应用；prod 关键应用可升级独立实例。
+- 故障边界：平台 Go 控制面故障不影响已部署生成应用；K8s 集群级故障同时影响平台与生成应用（单集群取舍）；app-data 独立 HA，但仍属平台数据面，故障会影响生成应用；prod 关键应用可升级独立实例。
 
 **度量**：月度可用性 ≥99.5%；RPO ≤15 分钟；RTO ≤2 小时；关键路径无单点；季度容灾演练通过。
 
@@ -1186,7 +1193,7 @@ ReleaseItem：`PENDING → DEPLOYING → SUCCEEDED / FAILED / BLOCKED / ROLLED_B
 | 提示注入 | 系统提示隔离、工具 Schema、输出校验、内容过滤 |
 | 运行安全 | PDB、资源配额、优先级、节点隔离、故障演练 |
 
-**度量**：Agent 无法访问 prod 集群；沙箱逃逸测试通过；prod 变更 100% 人工审批；kill switch ≤1 分钟；红队无高危问题。
+**度量**：Agent 无法访问 prod namespace；沙箱逃逸测试通过；prod 变更 100% 人工审批；kill switch ≤1 分钟；红队无高危问题。
 
 ### 11.5 可服务性
 
@@ -1259,8 +1266,9 @@ ReleaseItem：`PENDING → DEPLOYING → SUCCEEDED / FAILED / BLOCKED / ROLLED_B
 - **指标**：Prometheus；服务黄金信号、业务指标、队列、沙箱、LLM、部署。
 - **日志**：Loki；结构化 JSON；trace_id / request_id / project_id / task_id；敏感字段脱敏。
 - **链路**：Jaeger；OTEL 自动埋点 + 关键路径手工埋点；跨 Nginx、gRPC、Redis、Agent、LLM。
-- 采集：OTEL Collector DaemonSet + Gateway；两平面统一；采样可调。
-- 可视化：Grafana；按服务、项目、应用、环境分大盘。
+- 采集：单套 K8s 集群部署一套 OTEL Collector DaemonSet + Gateway；平台与生成应用统一采集；通过 namespace 与 resource attributes 注入 `project_id`、`app_id`、`service_id`、`env`；采样可调。
+- 可视化：Grafana；按服务、项目、应用、环境分大盘；查询侧按项目授权，避免共享集群下的跨项目可见。
+- 容量：观测栈固定在 `platform-observability` namespace，配置 ResourceQuota 与高 PriorityClass；采集端本地缓冲，观测故障不阻塞业务。
 
 ### 12.2 LLM 观测
 
@@ -1307,41 +1315,46 @@ ReleaseItem：`PENDING → DEPLOYING → SUCCEEDED / FAILED / BLOCKED / ROLLED_B
 
 ## 13. 部署拓扑与容量
 
-### 13.1 平台集群
+### 13.1 单套 K8s 集群
 
-- 3 可用区；节点池：system、platform-services、agents、sandbox（gVisor）、data、observability、ci。
-- 命名空间：`platform-system`、`platform-agents`、`platform-sandbox`、`platform-data`、`platform-observability`、`platform-ci`。
+- 平台与生成应用共用一套轻量集群；可用区按实际环境规划（可选多 AZ）；节点池按需划分：system、platform-services、agents、sandbox（gVisor）、data、observability、ci。
+- 平台 namespace：`platform-system`、`platform-agents`、`platform-sandbox`、`platform-data`、`platform-observability`、`platform-ci`。
+- 生成应用 namespace：`app-<project>-<service>-<env>`，每个服务每个环境一个；与平台共享集群资源，按 ResourceQuota / LimitRange / PriorityClass 隔离。
 - 入口：Nginx Ingress / LoadBalancer；TLS 终止；WAF。
 - 网络：默认拒绝；按服务放行；出站经网关。
 - 存储：PostgreSQL / Redis / MinIO / Qdrant 使用本地 SSD 或云盘；备份到独立存储。
 
-### 13.2 生成应用集群
+### 13.2 生成应用 namespace
 
-- test、prod 独立；各自 ingress、DNS、证书、镜像拉取凭据。
-- 每应用每环境一个 namespace；ResourceQuota / LimitRange / NetworkPolicy / PDB。
-- OTEL Collector + kube-state-metrics；遥测回传平台。
-- Argo CD 远程管理；AppProject 限定范围；禁止 cluster-admin。
-- prod 集群禁止来自 test 的入站；仅允许平台控制面与遥测出站。
+- test、prod 在同一集群内以 namespace 隔离；不独立 etcd、网络或集群；各自 ingress Host、DNS、证书与镜像拉取凭据。
+- 每服务每环境一个 namespace；ResourceQuota / LimitRange / NetworkPolicy / PDB。
+- 集群级一套 OTEL Collector + kube-state-metrics；遥测回传平台观测栈。
+- Argo CD 管理部署；AppProject 限定范围；禁止 cluster-admin。
+- prod namespace 禁止来自 test namespace 的入站；仅允许平台控制面与遥测出站。
+- 单集群故障会同时影响 test/prod；接受该取舍，以多可用区、PDB、备份与快速重建兜底。
 
 ### 13.3 网络与安全域
 
 ```mermaid
 flowchart LR
     Internet["用户 / VPN"] --> DMZ["DMZ<br/>Nginx / WAF"]
-    DMZ --> Platform["平台集群"]
+    DMZ --> Platform["单套 K8s 集群<br/>平台 namespace + test/prod namespace"]
     Platform --> Data["数据区<br/>PG / Redis / OSS / Qdrant / Gitea / Harbor"]
     Platform --> Sandbox["沙箱节点池"]
-    Platform --> Test["test 运行集群"]
-    Platform --> Prod["prod 运行集群"]
+    Platform --> Test["test namespace"]
+    Platform --> Prod["prod namespace"]
     Platform --> Egress["出站网关<br/>白名单"]
     Egress --> LLM["DeepSeek API"]
-    Test --> Telemetry["遥测网关"]
+    Platform --> Telemetry["遥测网关"]
+    Test --> Telemetry
     Prod --> Telemetry
-    Telemetry --> Platform
+    Telemetry --> Obs["可观测 namespace<br/>Prometheus / Loki / Jaeger / Grafana"]
 ```
 
-- 平台控制面到运行集群：专用 ServiceAccount + 网络白名单。
-- 运行集群到 app-data：私有网络 + 凭据 + NetworkPolicy。
+以上 test/prod 与平台服务同属一套 K8s 集群，按 namespace 隔离。
+
+- 平台控制面到 test/prod namespace：专用 ServiceAccount + 网络白名单。
+- test/prod namespace 到 app-data：私有网络 + 凭据 + NetworkPolicy。
 - 沙箱出站：仅 LLM Gateway、UniGateway、包仓库；禁止直连公网。
 - 管理入口：VPN / 堡垒机；生产操作双人复核（可选）。
 
@@ -1357,7 +1370,7 @@ flowchart LR
 | Qdrant | 副本 | 快照 | RPO ≤24 小时 |
 | Gitea | 单主 + 备份 | 每日备份 | RPO ≤24 小时 / RTO ≤4 小时 |
 | Harbor | ≥2 | 复制 | RPO ≤24 小时 |
-| 运行集群 | 多 AZ | Velero + GitOps | RTO ≤2 小时 |
+| K8s 集群（含 test/prod namespace） | 多 AZ（可选） | Velero + 清单备份 | RTO ≤2 小时 |
 
 ### 13.5 容量模型
 
