@@ -1264,6 +1264,10 @@ func Next(state State, picked bool) State {
     {
       id: '!126', repoId: 'repo-order-worker', projectId: 'p-order', title: 'fix: state machine transition', author: 'Coding Agent', source: 'fix/state-machine', target: 'main', status: '已合并', updated: '09:56',
       checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }]
+    },
+    {
+      id: '!132', repoId: 'repo-order-worker', projectId: 'p-order', title: 'fix: worker 错误率修复', author: 'Coding Agent', source: 'fix/worker-error-rate', target: 'main', status: '待评审', updated: '09:39',
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '待处理' }]
     }
   ];
 
@@ -1302,6 +1306,12 @@ func Next(state State, picked bool) State {
       comments: [
         { id: 'MC-129-1', author: '李娜', time: '09:20', kind: 'comment', content: '测试环境验证通过，已批准。' }
       ]
+    },
+    '!132': {
+      description: '修复 worker 错误率异常，增加重试与就绪探针配置。',
+      requirementId: 'RQ-111',
+      reviews: [],
+      comments: []
     }
   };
   MRS.forEach((mr) => Object.assign(mr, MR_EXTRAS[mr.id] || { description: '', requirementId: null, comments: [] }));
@@ -1704,8 +1714,7 @@ func Next(state State, picked bool) State {
 
   const NOTIFICATIONS = [
     { id: 'n-2', title: 'T-203 等待审批', desc: 'Coding Agent 已完成代码修改与单测', time: '22 分钟前', route: '#/agents', tone: 'info' },
-    { id: 'n-3', title: 'order-api 延迟超过 SLO', desc: 'p95 528ms，持续 10 分钟', time: '1 小时前', route: '#/observability', tone: 'danger' },
-    { id: 'n-4', title: '能力策略 v12 已生效', desc: 'pipeline.run 已关闭 MCP 暴露', time: '2 小时前', route: '#/capabilities', tone: 'success' }
+    { id: 'n-3', title: 'order-api 延迟超过 SLO', desc: 'p95 528ms，持续 10 分钟', time: '1 小时前', route: '#/observability', tone: 'danger' }
   ];
 
   const RELEASE_STATUS_RANK = { 进行中: 0, 未开始: 1, 已结束: 2 };
@@ -1748,8 +1757,7 @@ func Next(state State, picked bool) State {
     { id: 'workspace', label: '工作台', route: '#/workspace', visible: true },
     { id: 'projects', label: '项目空间', route: '#/projects', visible: true },
     { id: 'app-center', label: '应用中心', route: '#/app-center', visible: true },
-    { id: 'raw-requirements', label: '原始需求', route: '#/raw-requirements', visible: true },
-    { id: 'capabilities', label: '能力中心', route: '#/capabilities', visible: true }
+    { id: 'raw-requirements', label: '原始需求', route: '#/raw-requirements', visible: true }
   ];
 
   const state = {
@@ -1835,6 +1843,12 @@ func Next(state State, picked bool) State {
     mcpTool: 'CAP-002',
     adminPage: 'users',
     obsProject: 'all',
+    obsTab: 'overview',
+    traceProject: 'all',
+    traceAgent: 'all',
+    traceStatus: 'all',
+    traceSearch: '',
+    traceView: 'full',
     auditSearch: '',
     navConfig: DEFAULT_NAV.map((item) => ({ ...item })),
     releaseSeq: 103,
@@ -1843,7 +1857,6 @@ func Next(state State, picked bool) State {
     pendingTaskId: null,
     taskReturn: 'agents',
     taskAutoScroll: true,
-    pendingCapId: null,
     pendingAppId: null,
     overlayReturnFocus: null,
     toastSeq: 0,
@@ -1953,9 +1966,7 @@ func Next(state State, picked bool) State {
     '#/pipelines': { module: 'projects', page: 'pipelines', sidebar: 'project', title: '流水线' },
     '#/runtime': { module: 'projects', page: 'runtime', sidebar: 'project', title: '应用运行' },
     '#/observability': { module: 'projects', page: 'observability', sidebar: 'project', title: '可观测' },
-    '#/capabilities': { module: 'capabilities', page: 'capabilities', sidebar: 'capability', title: '能力目录' },
-    '#/mcp-test': { module: 'capabilities', page: 'mcp', sidebar: 'capability', title: 'MCP 测试' },
-    '#/capability-audit': { module: 'capabilities', page: 'capAudit', sidebar: 'capability', title: '策略与审计' },
+    '#/observability/traces': { module: 'projects', page: 'observability', sidebar: 'project', title: 'Agent 执行记录' },
     '#/admin/users': { module: 'admin', page: 'adminUsers', sidebar: 'admin', title: '用户与角色' },
     '#/admin/environments': { module: 'admin', page: 'adminEnvs', sidebar: 'admin', title: '环境与配额' },
     '#/admin/flags': { module: 'admin', page: 'adminFlags', sidebar: 'admin', title: '功能开关' },
@@ -1969,7 +1980,6 @@ func Next(state State, picked bool) State {
     if (route.startsWith('#/workspace')) return 'workspace';
     if (route.startsWith('#/app-center')) return 'app-center';
     if (route.startsWith('#/raw-requirements')) return 'raw-requirements';
-    if (route.startsWith('#/capabilities') || route.startsWith('#/mcp-test') || route.startsWith('#/capability-audit')) return 'capabilities';
     if (route.startsWith('#/admin')) return 'admin';
     return 'projects';
   }
@@ -1981,6 +1991,16 @@ func Next(state State, picked bool) State {
 
   const taskPreviewRouteInfo = () => {
     const match = state.route.match(/^#\/tasks\/([^/?#]+)\/preview\/?$/);
+    if (!match) return null;
+    try {
+      return { taskId: decodeURIComponent(match[1]) };
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const taskTraceRouteInfo = () => {
+    const match = state.route.match(/^#\/tasks\/([^/?#]+)\/trace\/?$/);
     if (!match) return null;
     try {
       return { taskId: decodeURIComponent(match[1]) };
@@ -2096,7 +2116,6 @@ func Next(state State, picked bool) State {
     }
     shell.classList.remove('no-sidebar');
     if (meta.sidebar === 'project') sidebar.innerHTML = projectSidebar(meta.page);
-    else if (meta.sidebar === 'capability') sidebar.innerHTML = capabilitySidebar(meta.page);
     else if (meta.sidebar === 'admin') sidebar.innerHTML = adminSidebar(meta.page);
     else sidebar.innerHTML = '';
   }
@@ -2126,22 +2145,6 @@ func Next(state State, picked bool) State {
           <span class="side-icon">${icon(item.icon, 15)}</span><span>${esc(item.label)}</span>
           ${item.page === 'requirements' && requirementCount ? `<span class="side-badge">${requirementCount}</span>` : ''}
         </button>`).join('')}
-    `;
-  }
-
-  function capabilitySidebar(page) {
-    const items = [
-      { page: 'capabilities', label: '能力目录', icon: 'cap', route: '#/capabilities' },
-      { page: 'mcp', label: 'MCP 测试', icon: 'play', route: '#/mcp-test' },
-      { page: 'capAudit', label: '策略与审计', icon: 'audit', route: '#/capability-audit' }
-    ];
-    return `
-      <div class="side-label" style="margin-top:2px;">能力中心</div>
-      ${items.map((item) => `
-        <button class="side-item ${item.page === page ? 'active' : ''}" type="button" data-action="nav" data-route="${item.route}">
-          <span class="side-icon">${icon(item.icon, 15)}</span><span>${esc(item.label)}</span>
-        </button>`).join('')}
-      <div class="side-foot"><b>策略版本 v${state.policyVersion}</b>REST 与 MCP 双开关；变更 30 秒内生效，失败回退上一版本。</div>
     `;
   }
 
@@ -2187,10 +2190,6 @@ func Next(state State, picked bool) State {
       const id = state.pendingTaskId;
       state.pendingTaskId = null;
       openTaskDrawer(id);
-    } else if (state.pendingCapId) {
-      const id = state.pendingCapId;
-      state.pendingCapId = null;
-      openCapabilityDrawer(id);
     } else if (state.pendingAppId) {
       const id = state.pendingAppId;
       state.pendingAppId = null;
@@ -2236,9 +2235,6 @@ func Next(state State, picked bool) State {
       case 'pipelines': return renderPipelines();
       case 'runtime': return renderRuntime();
       case 'observability': return renderObservability();
-      case 'capabilities': return renderCapabilities();
-      case 'mcp': return renderMcpTest();
-      case 'capAudit': return renderCapAudit();
       case 'adminUsers': return renderAdminUsers();
       case 'adminEnvs': return renderAdminEnvs();
       case 'adminFlags': return renderAdminFlags();
@@ -2967,6 +2963,7 @@ func Next(state State, picked bool) State {
       return `<div class="task-page"><div class="task-page-head"><button class="task-back" type="button" data-action="back-task">← 返回任务看板</button></div><div class="empty"><h2>任务不存在</h2><p>该任务可能已被删除，或链接已失效。</p></div></div>`;
     }
     ensureTaskView(task);
+    const traceTab = Boolean(taskTraceRouteInfo());
     const project = projectById(task.projectId);
     const backLabel = '返回 Agent 任务';
     const reviewable = ['待确认', '待审批'].includes(task.status);
@@ -2981,9 +2978,9 @@ func Next(state State, picked bool) State {
         : previewMeta.ready
           ? `<button class="btn btn-outline btn-sm" type="button" data-action="open-task-preview" data-id="${task.id}" title="${state.preview.taskId && ['building', 'running'].includes(state.preview.status) ? '打开会关闭当前预览（单用户上限 1 个）' : '打开预览沙箱'}">${icon('play', 14)} 打开预览</button>`
           : `<button class="btn btn-outline btn-sm" type="button" disabled title="任务完成后可预览">${icon('clock', 14)} 预览准备中</button>`) : '',
-      reviewable ? `<button class="btn btn-outline btn-sm" type="button" data-action="reject-task" data-id="${task.id}">要求修改</button>` : '',
-      reviewable ? `<button class="btn btn-primary btn-sm" type="button" data-action="approve-task" data-id="${task.id}">${icon('check', 14)} 通过</button>` : '',
-      retryable ? `<button class="btn btn-primary btn-sm" type="button" data-action="rerun-task-page" data-id="${task.id}">${icon('rotate', 14)} 重新执行</button>` : ''
+      !traceTab && reviewable ? `<button class="btn btn-outline btn-sm" type="button" data-action="reject-task" data-id="${task.id}">要求修改</button>` : '',
+      !traceTab && reviewable ? `<button class="btn btn-primary btn-sm" type="button" data-action="approve-task" data-id="${task.id}">${icon('check', 14)} 通过</button>` : '',
+      !traceTab && retryable ? `<button class="btn btn-primary btn-sm" type="button" data-action="rerun-task-page" data-id="${task.id}">${icon('rotate', 14)} 重新执行</button>` : ''
     ].filter(Boolean).join('');
     return `<div class="task-page">
       <header class="task-page-head">
@@ -3000,19 +2997,25 @@ func Next(state State, picked bool) State {
         <div class="task-head-actions">${headActions}</div>
       </header>
       <div class="task-page-body">
-        ${task.pipelineRunId ? `<div class="pipeline-task-safety">${icon('shield', 14)} 流水线修复任务 · 单次 15 分钟 · 不限 token · 同一失败最多 2 次；Agent 只读失败日志与仓库，可提交修复分支/MR，无 prod 凭据，不能合并、部署或审批。</div>` : ''}
-        ${task._files.length ? `<details class="task-files-panel" open>
-          <summary><span class="task-files-title">${icon('folder', 14)} 工作区文件</span><span class="tag">${task._files.length} 个</span><span class="muted">${task._files.filter((file) => file.status).length} 个变更</span><span class="task-files-hint">点击文件查看 Diff</span></summary>
-          <div class="task-file-tree">${renderTaskFileTree(task._files, task.id)}</div>
-        </details>` : ''}
-        <div class="task-stream" id="task-stream">
-          <div id="task-agent-events">${visibleEvents.map((event) => renderTaskEvent(event, task)).join('')}</div>
-          <div id="task-chat-events">${renderTaskChat(task)}</div>
-          <div id="task-stream-end" class="task-stream-indicator">${taskStreamIndicator(task)}</div>
+        <div class="tabs task-detail-tabs" role="tablist" aria-label="任务视图">
+          <button class="tab ${traceTab ? '' : 'active'}" type="button" role="tab" aria-selected="${traceTab ? 'false' : 'true'}" data-action="task-tab" data-tab="stream" data-id="${task.id}">执行流</button>
+          <button class="tab ${traceTab ? 'active' : ''}" type="button" role="tab" aria-selected="${traceTab ? 'true' : 'false'}" data-action="task-tab" data-tab="trace" data-id="${task.id}">执行记录</button>
         </div>
-        <button class="task-jump-latest" id="task-jump-latest" type="button" data-action="task-jump-latest" hidden>回到最新</button>
+        ${traceTab ? renderTaskTrace(task) : `
+          ${task.pipelineRunId ? `<div class="pipeline-task-safety">${icon('shield', 14)} 流水线修复任务 · 单次 15 分钟 · 不限 token · 同一失败最多 2 次；Agent 只读失败日志与仓库，可提交修复分支/MR，无 prod 凭据，不能合并、部署或审批。</div>` : ''}
+          ${task._files.length ? `<details class="task-files-panel" open>
+            <summary><span class="task-files-title">${icon('folder', 14)} 工作区文件</span><span class="tag">${task._files.length} 个</span><span class="muted">${task._files.filter((file) => file.status).length} 个变更</span><span class="task-files-hint">点击文件查看 Diff</span></summary>
+            <div class="task-file-tree">${renderTaskFileTree(task._files, task.id)}</div>
+          </details>` : ''}
+          <div class="task-stream" id="task-stream">
+            <div id="task-agent-events">${visibleEvents.map((event) => renderTaskEvent(event, task)).join('')}</div>
+            <div id="task-chat-events">${renderTaskChat(task)}</div>
+            <div id="task-stream-end" class="task-stream-indicator">${taskStreamIndicator(task)}</div>
+          </div>
+          <button class="task-jump-latest" id="task-jump-latest" type="button" data-action="task-jump-latest" hidden>回到最新</button>
+        `}
       </div>
-      <div class="task-composer">
+      ${traceTab ? '' : `<div class="task-composer">
         <div class="task-composer-box">
           <textarea id="task-chat-input" class="textarea" rows="2" maxlength="2000" placeholder="向 Agent 追问，或补充执行要求…"></textarea>
           <div class="task-composer-actions">
@@ -3021,8 +3024,784 @@ func Next(state State, picked bool) State {
             <button class="btn btn-primary btn-sm" type="button" data-action="send-task-message">${icon('arrow', 13)} 发送</button>
           </div>
         </div>
-      </div>
+      </div>`}
     </div>`;
+  }
+
+  /* ---------------- agent trace ---------------- */
+  const TRACE_KIND = {
+    phase: { label: '阶段', icon: 'layers' },
+    agent: { label: 'Agent', icon: 'bot' },
+    llm: { label: 'LLM', icon: 'brain' },
+    tool: { label: '工具', icon: 'cube' },
+    sandbox: { label: '沙箱', icon: 'terminal' },
+    file: { label: '文件', icon: 'file' },
+    human: { label: '人工', icon: 'users' },
+    pipeline: { label: '流水线', icon: 'pipe' },
+    deploy: { label: '部署', icon: 'rocket' },
+    system: { label: '系统', icon: 'clock' }
+  };
+
+  const TRACE_META = {
+    'T-201': {
+      waitingOn: '张明 · 分析结果确认',
+      currentStep: '等待需求确认',
+      human: [{ time: '10:05', actor: '系统', action: '请求确认', reason: '需求分析完成，等待发起人确认分析结果' }],
+      artifacts: [{ kind: 'doc', label: '分析结果', sub: 'analysis.md · 3 个履约节点、2 个外部依赖', artifact: 'analysis', taskId: 'T-201' }]
+    },
+    'T-202': {
+      waitingOn: '—',
+      currentStep: '生成方案草稿 · 68%',
+      artifacts: [{ kind: 'doc', label: '方案草稿', sub: 'design.md · 生成中', artifact: 'design', taskId: 'T-202' }]
+    },
+    'T-203': {
+      waitingOn: '张明 · MR !128 审批',
+      currentStep: '等待 MR 审批',
+      human: [{ time: '09:58', actor: '系统', action: '发送审批请求', reason: 'MR !128 等待 Owner 审批' }],
+      artifacts: [
+        { kind: 'diff', label: '代码 Diff', sub: '4 个文件 +126 −38', taskId: 'T-203', path: 'src/order/state-machine.ts' },
+        { kind: 'mr', label: 'MR !128', sub: 'feat: 订单状态机可视化 · 待评审', repo: 'repo-order-api', id: '!128' },
+        { kind: 'report', label: '测试报告', sub: '24 passed · 0 failed', artifact: 'test-report', taskId: 'T-203' },
+        { kind: 'preview', label: '预览环境', sub: '订单状态机可视化', taskId: 'T-203' },
+        { kind: 'deploy', label: 'test 部署', sub: 'order-web · test namespace', artifact: 'deploy', taskId: 'T-203' }
+      ]
+    },
+    'T-204': {
+      waitingOn: '—',
+      currentStep: '已完成',
+      artifacts: [{ kind: 'report', label: '测试报告', sub: '18 条用例 · 全部通过', artifact: 'test-report', taskId: 'T-204' }]
+    },
+    'T-205': {
+      waitingOn: '平台运维 · 能力授权',
+      currentStep: '查询 Prometheus · 403 Forbidden',
+      failure: {
+        category: '权限/策略拒绝',
+        responsibility: '平台权限配置',
+        lastSuccess: '读取告警与影响范围',
+        retries: 0,
+        suggestions: ['为项目授予 observability.query 只读能力', '确认任务令牌 scope 包含该能力', '修复后重新执行诊断任务']
+      },
+      human: [{ time: '09:52', actor: '系统', action: '发送失败通知', reason: '任务因能力未授权失败，等待平台运维处理' }],
+      artifacts: [{ kind: 'alert', label: '关联告警', sub: 'customer-portal · Pod 重启 3 次', alertId: 'A-02' }]
+    },
+    'T-207': {
+      waitingOn: '—',
+      currentStep: '运行单测 · 12/18 passed'
+    },
+    'T-209': {
+      waitingOn: '陈晨 · 处理失败',
+      currentStep: '测试环境验证 · 仍为全表扫描',
+      failure: {
+        category: '测试失败',
+        responsibility: '用户代码 / 数据库迁移',
+        lastSuccess: '生成索引迁移',
+        retries: 1,
+        suggestions: ['检查迁移在 test 库的执行权限', 'CONCURRENTLY 不能在事务中执行，调整迁移方式', '重新执行并验证 EXPLAIN 计划']
+      },
+      human: [{ time: '09:38', actor: '系统', action: '发送失败通知', reason: '索引迁移在 test 环境未生效，等待开发者处理' }]
+    },
+    'T-901': {
+      waitingOn: '—',
+      currentStep: '沙箱复现 · 模拟迁移锁等待',
+      artifacts: [{ kind: 'pipeline', label: '流水线运行', sub: 'RUN-9912 · 验证阶段失败', runId: 'RUN-9912' }]
+    },
+    'T-902': {
+      waitingOn: '陈晨 · 修复 MR 确认',
+      currentStep: '等待修复 MR 确认',
+      human: [{ time: '09:39', actor: '系统', action: '发送确认请求', reason: '修复 MR !132 已创建，等待确认' }],
+      artifacts: [
+        { kind: 'mr', label: 'MR !132', sub: 'fix: worker 错误率修复', repo: 'repo-order-api', id: '!132' },
+        { kind: 'preview', label: '预览环境', sub: 'Order Worker 运行健康', taskId: 'T-902' },
+        { kind: 'pipeline', label: '流水线运行', sub: 'RUN-9932 · 观察窗口失败', runId: 'RUN-9932' }
+      ]
+    },
+    'T-206': { waitingOn: '调度器 · Agent worker', currentStep: '排队等待', artifacts: [] },
+    'T-208': { waitingOn: '调度器 · 沙箱配额', currentStep: '排队等待', artifacts: [] }
+  };
+
+  function traceTokens(value) {
+    const text = String(value == null ? '0' : value).toLowerCase().replace(/,/g, '').trim();
+    if (text.endsWith('k')) return Math.round(parseFloat(text) * 1000) || 0;
+    if (text.endsWith('m')) return Math.round(parseFloat(text) * 1000000) || 0;
+    return Math.round(parseFloat(text)) || 0;
+  }
+
+  function traceTokenText(value) {
+    const number = Number(value) || 0;
+    return number >= 1000 ? `${(number / 1000).toFixed(1)}k` : String(number);
+  }
+
+  function traceCost(tokens) {
+    return (Number(tokens) || 0) * 0.0015;
+  }
+
+  function traceMoney(value) {
+    return `¥${(Number(value) || 0).toFixed(2)}`;
+  }
+
+  function traceToolStatus(status) {
+    if (status === '失败') return '失败';
+    if (status === '运行中') return '运行中';
+    if (status === '未执行') return '跳过';
+    return '成功';
+  }
+
+  function buildTaskTrace(task) {
+    ensureTaskView(task);
+    const meta = TRACE_META[task.id] || {};
+    const totalTokens = traceTokens(task.tokens);
+    const events = task._events || [];
+    const thinkingCount = events.filter((event) => event.type === 'thinking').length;
+    const llmTokensPer = thinkingCount
+      ? Math.round((totalTokens * 0.72) / thinkingCount)
+      : Math.round(totalTokens * 0.72);
+    const steps = [];
+    let stepSeq = 0;
+    const add = (step) => {
+      const item = { id: `step-${++stepSeq}`, major: false, status: '成功', duration: '—', ...step };
+      steps.push(item);
+      return item;
+    };
+
+    add({
+      kind: 'phase',
+      title: '任务创建',
+      subtitle: `${taskType(task)} · ${task.id}`,
+      time: task.started !== '—' ? task.started : task.updated,
+      major: true,
+      detail: { input: '任务进入平台队列', output: `${task.agent} 已接收任务` }
+    });
+
+    if (task.status === '排队中') {
+      add({
+        kind: 'phase',
+        title: '排队等待',
+        subtitle: meta.currentStep || '等待 Agent worker 与沙箱资源',
+        status: '运行中',
+        time: task.updated,
+        major: true,
+        detail: { input: '队列等待', output: '尚未分配 worker 与沙箱' }
+      });
+    } else {
+      add({
+        kind: 'phase',
+        title: '领取执行',
+        subtitle: 'worker 租约与沙箱就绪',
+        time: task.started,
+        major: true,
+        detail: { input: '任务租约', output: 'worker 与沙箱已分配' }
+      });
+    }
+
+    events.forEach((event) => {
+      if (event.type === 'system') {
+        const content = event.content || '';
+        if (content.includes('已创建') || content.includes('等待 Agent worker') || content.includes('等待 Coding worker') || content.includes('任务状态：')) return;
+        if (content.includes('任务启动')) {
+          add({ kind: 'phase', title: '开始执行', subtitle: content.replace('任务启动 · ', ''), time: event.time, major: true, detail: { input: content, output: '执行上下文已加载' } });
+          return;
+        }
+        if (content.includes('等待审批') || content.includes('待审批') || content.includes('等待人工确认')) {
+          add({ kind: 'human', title: content.includes('审批') ? '等待人工审批' : '等待人工确认', subtitle: meta.waitingOn || '等待人工处理', status: '运行中', time: event.time, major: true, detail: { input: '人工决策请求', output: '等待处理' } });
+          return;
+        }
+        if (content.includes('中断')) {
+          add({ kind: 'human', title: '用户中断任务', subtitle: content, time: event.time, major: true, detail: { input: '中断请求', output: content } });
+          return;
+        }
+        if (content.includes('失败')) return;
+        add({ kind: 'system', title: '状态更新', subtitle: content, time: event.time, detail: { input: '状态变化', output: content } });
+        return;
+      }
+      if (event.type === 'plan') {
+        const items = event.items || [];
+        add({
+          kind: 'agent',
+          title: '生成执行计划',
+          subtitle: `${items.length} 个步骤 · ${items.filter((item) => item.done).length} 已完成`,
+          time: event.time,
+          major: true,
+          detail: { input: '任务目标与上下文', output: items.map((item) => `${item.done ? '✓' : item.active ? '→' : '·'} ${item.text}`).join('\n') }
+        });
+        return;
+      }
+      if (event.type === 'thinking') {
+        add({
+          kind: 'llm',
+          title: '模型推理',
+          subtitle: `DeepSeek-V3 · ${event.duration || '—'}`,
+          time: event.time,
+          duration: event.duration || '—',
+          tokens: llmTokensPer,
+          cost: traceCost(llmTokensPer),
+          detail: { input: '任务上下文 + 工具结果', output: event.content, model: 'DeepSeek-V3', tokens: llmTokensPer, cost: traceCost(llmTokensPer) }
+        });
+        return;
+      }
+      if (event.type === 'tool') {
+        const status = traceToolStatus(event.status);
+        add({
+          kind: 'tool',
+          title: event.name,
+          subtitle: event.args || event.result || '工具调用',
+          time: event.time,
+          duration: event.duration || '—',
+          status,
+          detail: {
+            input: event.args || '—',
+            output: event.result || '—',
+            error: status === '失败' ? (event.result || '工具调用失败') : '',
+            suggestions: status === '失败' ? ['检查工具参数与权限', '重试或联系平台运维'] : []
+          }
+        });
+        return;
+      }
+      if (event.type === 'file') {
+        add({
+          kind: 'file',
+          title: `修改 ${event.path}`,
+          subtitle: `+${event.additions || 0} −${event.deletions || 0}`,
+          time: event.time,
+          major: true,
+          filePath: event.path,
+          detail: { input: event.path, output: `新增 ${event.additions || 0} 行，删除 ${event.deletions || 0} 行` }
+        });
+        return;
+      }
+      if (event.type === 'message') {
+        if (!steps.some((step) => step.kind === 'llm') && totalTokens > 0) {
+          const messageTokens = Math.round(totalTokens * 0.72);
+          add({
+            kind: 'llm',
+            title: '模型推理',
+            subtitle: 'DeepSeek-V3 · 生成执行摘要',
+            time: event.time,
+            tokens: messageTokens,
+            cost: traceCost(messageTokens),
+            detail: { input: '任务上下文 + 工具结果', output: event.content, model: 'DeepSeek-V3', tokens: messageTokens, cost: traceCost(messageTokens) }
+          });
+        }
+        add({ kind: 'agent', title: 'Agent 消息', subtitle: event.content, time: event.time, detail: { input: '', output: event.content } });
+      }
+    });
+
+    if (task.pipelineRunId) {
+      const pipelineStatus = taskType(task) === '流水线修复' ? '失败' : task.status === '失败' ? '失败' : '成功';
+      add({
+        kind: 'pipeline',
+        title: `流水线 ${task.pipelineRunId}`,
+        subtitle: task.stageName ? `${task.stageName} 阶段` : '流水线运行',
+        status: pipelineStatus,
+        time: task.updated,
+        major: true,
+        detail: { input: `流水线 ${task.pipelineRunId}`, output: task.failureSignature || '流水线状态已同步' }
+      });
+    }
+
+    const hasWaitingHuman = steps.some((step) => step.kind === 'human' && step.status === '运行中');
+    if (['待审批', '待确认'].includes(task.status) && !hasWaitingHuman) {
+      add({
+        kind: 'human',
+        title: task.status === '待审批' ? '等待人工审批' : '等待人工确认',
+        subtitle: meta.waitingOn || '等待人工处理',
+        status: '运行中',
+        time: task.updated,
+        major: true,
+        detail: { input: '人工决策请求', output: '等待处理' }
+      });
+    }
+    if (task.status === '成功') {
+      add({ kind: 'phase', title: '任务完成', subtitle: '执行成功', time: task.updated, major: true, detail: { input: '所有步骤完成', output: task.summary || '任务执行成功' } });
+    } else if (task.status === '失败') {
+      const failed = steps.find((step) => step.status === '失败');
+      add({ kind: 'phase', title: '任务失败', subtitle: failed ? failed.title : '执行失败', status: '失败', time: task.updated, major: true, detail: { input: '执行中断', output: task.summary || '任务执行失败' } });
+    } else if (['已取消', '已中止'].includes(task.status)) {
+      add({ kind: 'phase', title: '任务已中止', subtitle: '用户中断', status: '跳过', time: task.updated, major: true, detail: { input: '中断请求', output: '执行已停止' } });
+    } else if (task.status === '运行中' && !steps.some((step) => step.major && step.status === '运行中')) {
+      add({
+        kind: 'phase',
+        title: '执行中',
+        subtitle: meta.currentStep || 'Agent 正在执行',
+        status: '运行中',
+        time: task.updated,
+        major: true,
+        detail: { input: '执行上下文', output: '等待下一步' }
+      });
+    }
+
+    const failedStep = steps.find((step) => step.status === '失败');
+    const failedIndex = failedStep ? steps.indexOf(failedStep) : -1;
+    const lastSuccess = failedIndex > 0
+      ? [...steps.slice(0, failedIndex)].reverse().find((step) => step.status === '成功' && step.kind !== 'system')
+      : null;
+    const metaFailure = meta.failure;
+    const failure = (task.status === '失败' || failedStep) ? {
+      stepId: failedStep?.id,
+      stepTitle: failedStep?.title || meta.currentStep || '执行失败',
+      category: metaFailure?.category || (failedStep?.kind === 'tool' ? '工具/沙箱错误' : '未知'),
+      responsibility: metaFailure?.responsibility || '待判断',
+      lastSuccess: metaFailure?.lastSuccess || lastSuccess?.title || '—',
+      retries: metaFailure?.retries == null ? Math.max(0, (task.attempt || 1) - 1) : metaFailure.retries,
+      suggestions: metaFailure?.suggestions || ['导出支持包并发送给平台运维', '检查相关能力授权与工具配置']
+    } : null;
+    const activeStep = steps.find((step) => step.status === '运行中');
+    const currentStep = meta.currentStep
+      || (activeStep ? `${activeStep.title}${activeStep.subtitle ? ` · ${activeStep.subtitle}` : ''}` : '')
+      || (failure ? failure.stepTitle : task.status === '成功' ? '已完成' : task.status);
+    const waitingOn = meta.waitingOn || (['待审批', '待确认'].includes(task.status) ? '待指定审批人' : '—');
+    const majorSteps = steps.filter((step) => (step.major && step.kind !== 'file') || step.status === '失败' || step.kind === 'human');
+
+    return {
+      task,
+      steps,
+      majorSteps,
+      tokens: totalTokens,
+      cost: traceCost(totalTokens),
+      costBreakdown: buildTraceCostBreakdown(task, totalTokens),
+      failure,
+      artifacts: buildTraceArtifacts(task),
+      human: buildTraceHuman(task),
+      currentStep,
+      waitingOn,
+      meta
+    };
+  }
+
+  function buildTraceCostBreakdown(task, totalTokens) {
+    const totalCost = traceCost(totalTokens);
+    const codingLike = ['需求开发', '缺陷修复', '流水线修复', '方案设计'].includes(taskType(task));
+    const splits = codingLike
+      ? [{ model: 'DeepSeek-V3', share: 0.68 }, { model: 'DeepSeek-R1', share: 0.32 }]
+      : [{ model: 'DeepSeek-V3', share: 0.82 }, { model: 'DeepSeek-R1', share: 0.18 }];
+    return {
+      totalTokens,
+      totalCost,
+      inputTokens: Math.round(totalTokens * 0.62),
+      outputTokens: Math.round(totalTokens * 0.38),
+      models: splits.map((split) => ({ ...split, tokens: Math.round(totalTokens * split.share), cost: totalCost * split.share }))
+    };
+  }
+
+  function buildTraceArtifacts(task) {
+    const meta = TRACE_META[task.id] || {};
+    if (meta.artifacts) return meta.artifacts;
+    ensureTaskView(task);
+    const artifacts = [];
+    const files = task._files || [];
+    if (task.diff || files.length) {
+      const count = task.diff?.files ?? files.length;
+      const additions = task.diff?.additions ?? files.reduce((sum, file) => sum + (file.additions || 0), 0);
+      const deletions = task.diff?.deletions ?? files.reduce((sum, file) => sum + (file.deletions || 0), 0);
+      artifacts.push({ kind: 'diff', label: '代码 Diff', sub: `${count} 个文件 +${additions} −${deletions}`, taskId: task.id, path: files[0]?.path });
+    }
+    if (task.type === '测试生成' || task.id === 'T-204') {
+      artifacts.push({ kind: 'report', label: '测试报告', sub: '18 条用例 · 全部通过', artifact: 'test-report', taskId: task.id });
+    }
+    if (task.linkedMrId) {
+      artifacts.push({ kind: 'mr', label: `MR ${task.linkedMrId}`, sub: '等待人工审批', repo: 'repo-order-api', id: task.linkedMrId });
+    }
+    if (task.previewHead && PREVIEW_TASK_TYPES.includes(taskType(task))) {
+      artifacts.push({ kind: 'preview', label: '预览环境', sub: task.previewTitle || '应用预览', taskId: task.id });
+    }
+    if (task.pipelineRunId) {
+      artifacts.push({ kind: 'pipeline', label: '流水线运行', sub: `${task.pipelineRunId}${task.stageName ? ` · ${task.stageName}` : ''}`, runId: task.pipelineRunId });
+    }
+    if (task.type === '需求分析') {
+      artifacts.push({ kind: 'doc', label: '分析结果', sub: 'analysis.md · 目标、范围、验收标准、风险', artifact: 'analysis', taskId: task.id });
+    }
+    if (task.type === '方案设计') {
+      artifacts.push({ kind: 'doc', label: '方案草稿', sub: 'design.md · 接口变更与任务拆解', artifact: 'design', taskId: task.id });
+    }
+    if (task.type === '运维诊断') {
+      artifacts.push({ kind: 'doc', label: '诊断报告', sub: task.status === '失败' ? '未生成（任务失败）' : 'diagnosis.md', artifact: 'diagnosis', taskId: task.id });
+    }
+    if (task.id === 'T-203' || task.id === 'T-902') {
+      artifacts.push({ kind: 'deploy', label: 'test 部署', sub: '候选 digest 已登记', artifact: 'deploy', taskId: task.id });
+    }
+    return artifacts;
+  }
+
+  function buildTraceHuman(task) {
+    const meta = TRACE_META[task.id] || {};
+    if (meta.human) return meta.human;
+    if (task.status === '待审批') return [{ time: task.updated, actor: '系统', action: '发送审批请求', reason: '等待人工审批' }];
+    if (task.status === '待确认') return [{ time: task.updated, actor: '系统', action: '请求确认', reason: '等待发起人确认执行结果' }];
+    if (task.status === '失败') return [{ time: task.updated, actor: '系统', action: '失败通知', reason: '任务失败，等待人工处理' }];
+    return [];
+  }
+
+  function renderTaskTrace(task) {
+    const trace = buildTaskTrace(task);
+    const simple = state.traceView === 'simple';
+    return `<div class="trace-page">
+      <div class="trace-commandbar">
+        <div class="trace-commandbar-main">
+          <span class="trace-commandbar-kicker">TRACE</span>
+          <span class="trace-commandbar-id">${esc(task.id)}</span>
+          <span class="trace-commandbar-sep">/</span>
+          <span class="trace-commandbar-meta">attempt ${task.attempt || 1} · DSH 0.2.2-rc · fullstack-vue-go</span>
+          <span class="tag trace-readonly" title="执行记录只读，操作请前往任务执行流">只读</span>
+        </div>
+        <div class="trace-commandbar-actions">
+          <div class="segmented" role="group" aria-label="执行记录视图">
+            <button class="${simple ? 'active' : ''}" type="button" data-action="trace-view" data-view="simple">简化视图</button>
+            <button class="${simple ? '' : 'active'}" type="button" data-action="trace-view" data-view="full">完整视图</button>
+          </div>
+          <button class="btn btn-outline btn-sm" type="button" data-action="trace-copy-link" data-id="${task.id}">${icon('external', 13)} 复制链接</button>
+          <button class="btn btn-outline btn-sm" type="button" data-action="trace-export" data-id="${task.id}">${icon('file', 13)} 导出支持包</button>
+        </div>
+      </div>
+      ${simple ? renderTraceSimple(trace) : renderTraceFull(trace)}
+    </div>`;
+  }
+
+  function renderTraceOverview(trace) {
+    const { task } = trace;
+    const waiting = trace.waitingOn && trace.waitingOn !== '—';
+    const tone = task.status === '失败' ? 'is-failed' : ['待审批', '待确认', '排队中'].includes(task.status) ? 'is-waiting' : task.status === '成功' ? 'is-success' : 'is-running';
+    return `<section class="trace-status-band ${tone}">
+      <div class="trace-status-main">
+        <div class="trace-status-eyebrow">当前状态</div>
+        <div class="trace-status-headline">${pill(task.status)}<span>${esc(trace.currentStep)}</span></div>
+        <div class="trace-status-sub">${esc(task.title)}</div>
+      </div>
+      <div class="trace-status-metrics">
+        <div><span>已耗时</span><b>${esc(task.duration)}</b></div>
+        <div><span>Token</span><b>${traceTokenText(trace.tokens)}</b></div>
+        <div><span>成本</span><b>${traceMoney(trace.cost)}</b></div>
+        <div><span>步骤</span><b>${trace.steps.length}</b></div>
+      </div>
+      ${waiting ? `<div class="trace-status-wait">
+        <span class="trace-status-wait-copy">${icon('clock', 14)} 等待 ${esc(trace.waitingOn)} · 执行记录只读</span>
+        <button class="btn btn-outline btn-sm" type="button" data-action="trace-to-task" data-id="${task.id}">去任务处理 →</button>
+      </div>` : ''}
+    </section>`;
+  }
+
+  function renderTraceFailure(trace) {
+    if (!trace.failure) return '';
+    const failure = trace.failure;
+    return `<section class="trace-incident">
+      <div class="trace-incident-head">
+        <span class="trace-incident-icon">${icon('alert', 17)}</span>
+        <div class="trace-incident-copy">
+          <span class="trace-incident-eyebrow">失败诊断</span>
+          <b>${esc(failure.category)}</b>
+          <small>${esc(failure.stepTitle)} · 责任域 ${esc(failure.responsibility)}</small>
+        </div>
+        ${pill('失败')}
+      </div>
+      <div class="trace-incident-body">
+        <div class="trace-incident-facts">
+          <div><span>失败步骤</span><b>${esc(failure.stepTitle)}</b></div>
+          <div><span>最后成功</span><b>${esc(failure.lastSuccess)}</b></div>
+          <div><span>重试次数</span><b>${failure.retries}</b></div>
+        </div>
+        <div class="trace-incident-suggest">
+          <b>建议处理</b>
+          <ul>${failure.suggestions.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
+        </div>
+      </div>
+      <div class="trace-incident-actions">
+        ${failure.stepId ? `<button class="btn btn-outline btn-sm" type="button" data-action="trace-step" data-task="${trace.task.id}" data-step="${failure.stepId}">${icon('search', 13)} 查看失败步骤</button>` : ''}
+        <button class="btn btn-primary btn-sm" type="button" data-action="trace-to-task" data-id="${trace.task.id}">去任务处理 →</button>
+        <button class="btn btn-outline btn-sm" type="button" data-action="trace-export" data-id="${trace.task.id}">${icon('file', 13)} 导出支持包</button>
+      </div>
+    </section>`;
+  }
+
+  function traceStepGroup(step) {
+    if (step.kind === 'human') return '人工';
+    if (step.kind === 'pipeline') return '流水线';
+    if (step.kind === 'phase' && /任务完成|任务失败|任务已中止/.test(step.title)) return '结果';
+    if (step.kind === 'phase') return '准备';
+    return '执行';
+  }
+
+  function renderTraceTimeline(trace, simple = false) {
+    const steps = simple ? trace.majorSteps : trace.steps;
+    let group = '';
+    const rows = steps.map((step) => {
+      const nextGroup = traceStepGroup(step);
+      const header = !simple && nextGroup !== group ? `<div class="trace-group-label"><span>${esc(nextGroup)}</span></div>` : '';
+      group = nextGroup;
+      return header + renderTraceStep(step, trace);
+    }).join('');
+    return `<section class="trace-card trace-timeline-card">
+      <div class="trace-section-head">
+        <div><b>${simple ? '关键阶段' : '执行时间线'}</b><small>${simple ? '隐藏技术细节，只保留阶段与人工节点' : `${trace.steps.length} 个步骤 · 点击任一步骤查看输入/输出与错误`}</small></div>
+        ${simple ? `<button class="card-link" type="button" data-action="trace-view" data-view="full">查看完整明细 →</button>` : ''}
+      </div>
+      <div class="trace-timeline">
+        ${rows || '<div class="empty-table">暂无执行步骤</div>'}
+      </div>
+    </section>`;
+  }
+
+  function renderTraceStep(step, trace) {
+    const kind = TRACE_KIND[step.kind] || TRACE_KIND.system;
+    const statusClass = step.status === '失败' ? 'is-failed' : step.status === '运行中' ? 'is-active' : step.status === '跳过' ? 'is-skipped' : 'is-done';
+    return `<button class="trace-step ${statusClass}" type="button" data-action="trace-step" data-task="${trace.task.id}" data-step="${step.id}" aria-label="查看步骤 ${esc(step.title)}">
+      <span class="trace-step-time">${esc(step.time || '—')}</span>
+      <span class="trace-step-rail" aria-hidden="true"><span class="trace-step-icon">${icon(kind.icon, 14)}</span></span>
+      <span class="trace-step-body">
+        <span class="trace-step-top"><b>${esc(step.title)}</b><span class="trace-kind">${esc(kind.label)}</span></span>
+        ${step.subtitle ? `<span class="trace-step-sub">${esc(step.subtitle)}</span>` : ''}
+        <span class="trace-step-meta">
+          <span class="trace-step-meta-time">${esc(step.time || '—')}</span>
+          ${step.duration && step.duration !== '—' ? `<span>${esc(step.duration)}</span>` : ''}
+          ${step.tokens ? `<span>${traceTokenText(step.tokens)} tokens · ${traceMoney(step.cost)}</span>` : ''}
+        </span>
+      </span>
+      <span class="trace-step-side">${pill(step.status)}<span class="trace-step-chevron">${icon('arrow', 13)}</span></span>
+    </button>`;
+  }
+
+  function renderTraceHuman(trace) {
+    if (!trace.human.length) return '';
+    return `<section class="trace-card trace-human-card">
+      <div class="trace-section-head"><div><b>人工交互</b><small>审批、确认、中断与追问记录</small></div><span class="trace-section-count">${trace.human.length}</span></div>
+      <div class="trace-human-list">
+        ${trace.human.map((item) => `<div class="trace-human-item"><span class="trace-human-dot"></span><div><b>${esc(item.action)}</b><small>${esc(item.actor)} · ${esc(item.time)} · ${esc(item.reason)}</small></div></div>`).join('')}
+      </div>
+      <div class="trace-human-actions"><button class="btn btn-outline btn-sm" type="button" data-action="trace-to-task" data-id="${trace.task.id}">去任务处理 →</button></div>
+    </section>`;
+  }
+
+  function renderTraceCost(trace) {
+    const cost = trace.costBreakdown;
+    const llmSteps = trace.steps.filter((step) => step.kind === 'llm' && step.tokens);
+    const maxStepCost = Math.max(1, ...llmSteps.map((step) => step.cost || 0));
+    return `<section class="trace-card trace-cost-card">
+      <div class="trace-section-head"><div><b>成本</b><small>LLM token 费用 · 按模型拆分</small></div><span class="trace-cost-total">${traceMoney(cost.totalCost)}</span></div>
+      ${cost.totalTokens ? `
+        <div class="trace-cost-bar" aria-hidden="true">
+          ${cost.models.map((model, index) => `<span class="trace-cost-bar-seg seg-${index}" style="width:${Math.round(model.share * 100)}%"></span>`).join('')}
+        </div>
+        <div class="trace-cost-summary">
+          <div><span>总 Token</span><b>${traceTokenText(cost.totalTokens)}</b></div>
+          <div><span>输入 / 输出</span><b>${traceTokenText(cost.inputTokens)} / ${traceTokenText(cost.outputTokens)}</b></div>
+        </div>
+        <div class="trace-cost-models">
+          ${cost.models.map((model, index) => `<div class="trace-cost-row"><i class="trace-cost-dot seg-${index}"></i><span>${esc(model.model)}</span><span>${traceTokenText(model.tokens)}</span><b>${traceMoney(model.cost)}</b></div>`).join('')}
+        </div>
+        <div class="trace-cost-steps">
+          ${llmSteps.slice(0, 3).map((step) => `<div class="trace-cost-step"><span>${esc(step.title)} · ${esc(step.time)}</span><span class="trace-cost-step-bar"><i style="width:${Math.max(6, Math.round((step.cost / maxStepCost) * 100))}%"></i></span><b>${traceMoney(step.cost)}</b></div>`).join('')}
+        </div>
+      ` : '<div class="empty-table">任务尚未消耗 token</div>'}
+    </section>`;
+  }
+
+  function renderTraceArtifacts(trace) {
+    if (!trace.artifacts.length) return '';
+    return `<section class="trace-card trace-artifact-card">
+      <div class="trace-section-head"><div><b>产物与里程碑</b><small>从执行步骤直达交付物</small></div><span class="trace-section-count">${trace.artifacts.length}</span></div>
+      <div class="trace-artifact-list">
+        ${trace.artifacts.map((artifact) => renderTraceArtifactButton(artifact, trace)).join('')}
+      </div>
+    </section>`;
+  }
+
+  function renderTraceArtifactButton(artifact, trace) {
+    const taskId = artifact.taskId || trace.task.id;
+    const icons = { diff: 'file', report: 'check', mr: 'git', preview: 'play', pipeline: 'pipe', doc: 'file', deploy: 'rocket', alert: 'alert' };
+    let action = `data-action="trace-artifact" data-kind="${esc(artifact.kind)}" data-id="${esc(artifact.artifact || artifact.kind)}" data-task="${esc(taskId)}"`;
+    if (artifact.kind === 'diff' && artifact.path) action = `data-action="trace-artifact-diff" data-id="${esc(taskId)}" data-path="${esc(artifact.path)}"`;
+    if (artifact.kind === 'mr') action = `data-action="trace-artifact-mr" data-repo="${esc(artifact.repo || 'repo-order-api')}" data-id="${esc(artifact.id)}"`;
+    if (artifact.kind === 'preview') action = `data-action="open-task-preview" data-id="${esc(taskId)}"`;
+    if (artifact.kind === 'pipeline') action = `data-action="open-pipeline-run" data-id="${esc(artifact.runId)}"`;
+    if (artifact.kind === 'alert') action = `data-action="open-alert" data-id="${esc(artifact.alertId)}"`;
+    return `<button class="trace-artifact" type="button" ${action}>
+      <span class="trace-artifact-icon">${icon(icons[artifact.kind] || 'file', 14)}</span>
+      <span class="trace-artifact-copy"><b>${esc(artifact.label)}</b><small>${esc(artifact.sub || '')}</small></span>
+      ${icon('external', 12)}
+    </button>`;
+  }
+
+  function renderTraceContext(trace) {
+    const task = trace.task;
+    return `<section class="trace-card trace-context-card">
+      <div class="trace-section-head"><div><b>执行上下文</b><small>复现问题所需的版本与来源</small></div></div>
+      <div class="trace-context">
+        <div><span>Trace</span><b>tr-${esc(String(task.id).toLowerCase())}</b></div>
+        <div><span>任务</span><b>${esc(task.id)} · attempt ${task.attempt || 1}</b></div>
+        <div><span>Agent</span><b>${esc(task.agent)} · ${esc(taskType(task))}</b></div>
+        <div><span>项目</span><b>${esc(projectById(task.projectId)?.name || '—')}</b></div>
+        <div><span>引擎</span><b>DSH 0.2.2-rc</b></div>
+        <div><span>Profile</span><b>fullstack-vue-go</b></div>
+        <div><span>模型路由</span><b>DeepSeek-V3 / R1</b></div>
+        <div><span>需求</span><b>${esc(task.requirementId || '—')}</b></div>
+        <div><span>流水线</span><b>${esc(task.pipelineRunId || '—')}</b></div>
+        <div><span>数据完整性</span><b class="trace-ok">完整 · 已脱敏</b></div>
+      </div>
+    </section>`;
+  }
+
+  function tracePhaseGroups(trace) {
+    return ['准备', '执行', '人工', '结果'].map((name) => {
+      const steps = trace.steps.filter((step) => traceStepGroup(step) === name);
+      const status = !steps.length ? '跳过' : steps.some((step) => step.status === '失败') ? '失败' : steps.some((step) => step.status === '运行中') ? '运行中' : '成功';
+      return { name, steps, status };
+    });
+  }
+
+  function traceNarrative(trace) {
+    const { task, failure, waitingOn } = trace;
+    if (failure) return `任务在「${failure.stepTitle}」失败，错误分类为「${failure.category}」。${failure.suggestions[0] || ''}`;
+    if (['待审批', '待确认'].includes(task.status)) return `任务已完成，当前等待${waitingOn}。`;
+    if (task.status === '运行中') return `${task.agent} 正在执行：${trace.currentStep}。`;
+    if (task.status === '成功') return `任务已完成，产出 ${trace.artifacts.length} 项产物。`;
+    if (task.status === '排队中') return `任务正在排队，等待 ${waitingOn.replace('调度器 · ', '') || '调度资源'}。`;
+    return task.summary || trace.currentStep;
+  }
+
+  function renderTracePhasePath(groups) {
+    return `<div class="trace-phase-path">
+      ${groups.map((group, index) => {
+        const tone = group.status === '失败' ? 'is-failed' : group.status === '运行中' ? 'is-active' : group.status === '跳过' ? 'is-skipped' : 'is-done';
+        const glyph = group.status === '失败' ? 'alert' : group.status === '运行中' ? 'refresh' : group.status === '跳过' ? 'clock' : 'check';
+        return `<div class="trace-phase ${tone}">
+          <span class="trace-phase-dot">${icon(glyph, 12)}</span>
+          <span class="trace-phase-name">${esc(group.name)}</span>
+          <span class="trace-phase-status">${group.steps.length ? `${group.steps.length} 步` : '未进入'}</span>
+          ${index < groups.length - 1 ? '<span class="trace-phase-line" aria-hidden="true"></span>' : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function renderTraceStory(trace) {
+    return `<section class="trace-card trace-story">
+      <div class="trace-section-head"><div><b>执行摘要</b><small>${esc(trace.task.agent)} · ${esc(taskType(trace.task))}</small></div><span class="tag">关键阶段</span></div>
+      <p class="trace-story-text">${esc(traceNarrative(trace))}</p>
+      <div class="trace-story-meta">
+        <span>${icon('clock', 13)} ${esc(trace.task.duration)}</span>
+        <span>${icon('brain', 13)} ${traceTokenText(trace.tokens)} tokens · ${traceMoney(trace.cost)}</span>
+        <span>${icon('file', 13)} ${trace.artifacts.length} 项产物</span>
+      </div>
+      ${renderTracePhasePath(tracePhaseGroups(trace))}
+      <div class="trace-story-actions"><button class="card-link" type="button" data-action="trace-view" data-view="full">查看完整明细 →</button></div>
+    </section>`;
+  }
+
+  function renderTraceFull(trace) {
+    return `${renderTraceOverview(trace)}
+      ${renderTraceFailure(trace)}
+      <div class="trace-layout">
+        <div class="trace-main">
+          ${renderTraceTimeline(trace, false)}
+          ${renderTraceHuman(trace)}
+        </div>
+        <aside class="trace-side">
+          ${renderTraceCost(trace)}
+          ${renderTraceArtifacts(trace)}
+          ${renderTraceContext(trace)}
+        </aside>
+      </div>`;
+  }
+
+  function renderTraceSimple(trace) {
+    const artifacts = renderTraceArtifacts(trace);
+    const human = renderTraceHuman(trace);
+    const cost = renderTraceCost(trace);
+    const side = `${human}${cost}`;
+    return `${renderTraceOverview(trace)}
+      ${renderTraceFailure(trace)}
+      ${renderTraceStory(trace)}
+      ${(artifacts || side) ? `<div class="trace-simple-grid">
+        <div class="trace-main">${artifacts}</div>
+        <aside class="trace-side">${side}</aside>
+      </div>` : ''}`;
+  }
+
+  function openTraceStepDrawer(taskId, stepId) {
+    const task = taskById(taskId);
+    if (!task) return;
+    const trace = buildTaskTrace(task);
+    const step = trace.steps.find((item) => item.id === stepId);
+    if (!step) return;
+    const kind = TRACE_KIND[step.kind] || TRACE_KIND.system;
+    const detail = step.detail || {};
+    const metaRows = [
+      ['类型', kind.label],
+      ['状态', step.status],
+      ['开始时间', step.time || '—'],
+      ['耗时', step.duration || '—'],
+      step.tokens ? ['Token', traceTokenText(step.tokens)] : null,
+      step.cost ? ['成本', traceMoney(step.cost)] : null,
+      detail.model ? ['模型', detail.model] : null
+    ].filter(Boolean);
+    const errorBlock = step.status === '失败' ? `<div class="drawer-section"><div class="drawer-section-title">错误</div><div class="log-block trace-detail-error">${esc(detail.error || step.subtitle || '执行失败')}</div>${(detail.suggestions || []).length ? `<div class="trace-detail-suggest"><b>建议处理</b><ul>${detail.suggestions.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>` : ''}</div>` : '';
+    openPanel({
+      title: step.title,
+      sub: `${kind.label} · ${step.time || '—'} · ${step.duration || '—'}`,
+      body: `
+        <div class="drawer-section"><div class="flex" style="flex-wrap:wrap;gap:6px;">${pill(step.status)}<span class="tag">${esc(kind.label)}</span>${detail.model ? `<span class="tag">${esc(detail.model)}</span>` : ''}</div></div>
+        <div class="drawer-section"><div class="drawer-section-title">基本信息</div><div class="meta-grid">${metaRows.map(([label, value]) => `<div><div class="meta-label">${esc(label)}</div><div class="meta-value">${esc(value)}</div></div>`).join('')}</div></div>
+        ${detail.input ? `<div class="drawer-section"><div class="drawer-section-title">输入</div><div class="log-block">${esc(detail.input)}</div></div>` : ''}
+        ${detail.output ? `<div class="drawer-section"><div class="drawer-section-title">输出</div><div class="log-block">${esc(detail.output)}</div></div>` : ''}
+        ${errorBlock}
+        ${step.filePath ? `<div class="drawer-section"><button class="btn btn-outline btn-sm" type="button" data-action="trace-artifact-diff" data-id="${task.id}" data-path="${esc(step.filePath)}">${icon('file', 13)} 查看 Diff</button></div>` : ''}
+        <div class="drawer-section"><div class="drawer-section-title">Trace 关联</div><div class="trace-detail-links"><span class="tag">${esc(task.id)}</span><span class="tag">${esc(step.id)}</span><span class="tag">${esc(task.projectId)}</span></div></div>
+      `,
+      footer: `<button class="btn btn-outline" type="button" data-action="close-overlay">关闭</button>${step.status === '失败' ? `<button class="btn btn-primary" type="button" data-action="trace-to-task" data-id="${task.id}">去任务处理 →</button>` : ''}`,
+      wide: true
+    });
+  }
+
+  function openTraceArtifactDrawer(kind, artifact, taskId) {
+    const task = taskById(taskId);
+    let title = '产物';
+    let sub = task ? `${task.id} · ${task.title}` : '';
+    let body = '';
+    if (artifact === 'test-report') {
+      title = '测试报告';
+      sub = `${task ? task.id : '—'} · 单测与冒烟`;
+      const cases = [
+        ['订单状态流转', '通过', '42ms'],
+        ['异常流转高亮', '通过', '38ms'],
+        ['状态图渲染', '通过', '51ms'],
+        ['权限边界', '通过', '27ms']
+      ];
+      body = `<div class="drawer-section"><div class="meta-grid"><div><div class="meta-label">用例</div><div class="meta-value">24 条</div></div><div><div class="meta-label">通过</div><div class="meta-value">24</div></div><div><div class="meta-label">失败</div><div class="meta-value">0</div></div><div><div class="meta-label">耗时</div><div class="meta-value">42s</div></div></div></div>
+        <div class="drawer-section"><div class="drawer-section-title">用例明细（节选）</div><div class="table-wrap"><table><thead><tr><th>用例</th><th>结果</th><th>耗时</th></tr></thead><tbody>${cases.map(([name, result, duration]) => `<tr><td>${esc(name)}</td><td>${pill(result === '通过' ? '成功' : '失败')}</td><td>${esc(duration)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    } else if (artifact === 'analysis') {
+      title = '分析结果';
+      sub = 'analysis.md · 需求分析 Agent';
+      body = `<div class="drawer-section"><div class="drawer-section-title">结论摘要</div><div class="log-block">已识别 3 个履约节点、2 个外部依赖，建议拆分为 4 个子任务。分析结果等待发起人确认后进入方案设计。</div></div>
+        <div class="drawer-section"><div class="drawer-section-title">待确认问题</div><div class="trace-detail-suggest"><ul><li>超时阈值是否按业务线配置？</li><li>外部依赖不可用时是否降级？</li><li>预警是否需要通知客户？</li></ul></div></div>`;
+    } else if (artifact === 'design') {
+      title = '方案草稿';
+      sub = 'design.md · 方案设计 Agent';
+      body = `<div class="drawer-section"><div class="drawer-section-title">方案结构</div><div class="log-block">1. 目标与范围\n2. 接口变更：新增分派规则与兜底策略\n3. 数据模型：异常单增加分派状态\n4. 任务拆解：4 个开发任务 + 2 个测试任务\n5. 风险与回滚</div></div>
+        <div class="drawer-section"><div class="meta-grid"><div><div class="meta-label">生成进度</div><div class="meta-value">68%</div></div><div><div class="meta-label">已读取仓库</div><div class="meta-value">2 个</div></div><div><div class="meta-label">能力查询</div><div class="meta-value">3 个</div></div></div></div>`;
+    } else if (artifact === 'deploy') {
+      title = 'test 部署';
+      sub = task ? `${task.id} · 候选 digest` : '候选 digest';
+      body = `<div class="drawer-section"><div class="meta-grid"><div><div class="meta-label">环境</div><div class="meta-value">test</div></div><div><div class="meta-label">Namespace</div><div class="meta-value">app-order-test</div></div><div><div class="meta-label">状态</div><div class="meta-value">健康</div></div><div><div class="meta-label">Pod</div><div class="meta-value">2/2</div></div></div></div>
+        <div class="drawer-section"><div class="drawer-section-title">候选版本</div><div class="log-block">digest: sha256:7a2e5c9d1f30\nversion: v2.4.0-rc3\nsource: MR !128\nsmoke: 通过</div></div>`;
+    } else if (artifact === 'diagnosis') {
+      title = '诊断报告';
+      sub = 'diagnosis.md · 运维诊断 Agent';
+      body = `<div class="drawer-section"><div class="drawer-section-title">证据</div><div class="log-block">customer-portal p95 528ms · Pod 重启 3 次 · 依赖延迟升高\n查询 Prometheus 返回 403：capability observability.query not granted</div></div>
+        <div class="drawer-section"><div class="drawer-section-title">结论</div><div class="log-block">诊断任务因能力未授权中断。建议先为项目授予只读观测能力，再重新执行诊断。</div></div>`;
+    } else {
+      body = `<div class="drawer-section"><div class="empty-table">该产物暂无可预览内容。</div></div>`;
+    }
+    openPanel({
+      title,
+      sub,
+      body,
+      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`,
+      wide: true
+    });
+  }
+
+  function copyTraceLink(taskId) {
+    const link = `${location.origin}${location.pathname}#/tasks/${encodeURIComponent(taskId)}/trace`;
+    const done = () => toast('执行记录链接已复制，受项目权限约束。', 'success', '已复制链接');
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done).catch(() => toast(link, 'info', '复制链接'));
+    else toast(link, 'info', '复制链接');
   }
 
   function renderTaskPreview(taskId) {
@@ -4769,9 +5548,84 @@ func Next(state State, picked bool) State {
   }
 
   /* ---------------- pages: observability ---------------- */
+  function obsTabs() {
+    return `<div class="tabs">
+      <button class="tab ${state.obsTab === 'overview' ? 'active' : ''}" type="button" data-action="obs-tab" data-tab="overview">平台大盘</button>
+      <button class="tab ${state.obsTab === 'traces' ? 'active' : ''}" type="button" data-action="obs-tab" data-tab="traces">Agent 执行记录<span class="tab-count">${TASKS.length}</span></button>
+    </div>`;
+  }
+
+  function renderTraceList() {
+    const all = TASKS.slice();
+    const query = state.traceSearch.trim().toLowerCase();
+    const rows = all.filter((task) => {
+      if (state.traceProject !== 'all' && task.projectId !== state.traceProject) return false;
+      if (state.traceAgent !== 'all' && taskType(task) !== state.traceAgent) return false;
+      if (state.traceStatus !== 'all' && task.status !== state.traceStatus) return false;
+      if (query && !`${task.id} ${task.title} ${task.owner || ''}`.toLowerCase().includes(query)) return false;
+      return true;
+    }).sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+    const running = all.filter((task) => task.status === '运行中').length;
+    const failed = all.filter((task) => task.status === '失败').length;
+    const waiting = all.filter((task) => ['待审批', '待确认'].includes(task.status)).length;
+    const totalCost = all.reduce((sum, task) => sum + traceCost(traceTokens(task.tokens)), 0);
+    const agentOptions = ['all', ...new Set(all.map((task) => taskType(task)))];
+    const statusOptions = ['all', '运行中', '待审批', '待确认', '排队中', '成功', '失败'];
+    return `
+      <div class="kpi-grid">
+        ${kpi('运行中', String(running), '全部项目', { icon: 'refresh' })}
+        ${kpi('失败', String(failed), '需要处理', { icon: 'alert' })}
+        ${kpi('待人工', String(waiting), '审批 / 确认', { icon: 'users' })}
+        ${kpi('累计成本', traceMoney(totalCost), 'LLM token 费用', { icon: 'chart' })}
+      </div>
+      <section class="card">
+        <div class="card-body" style="padding-bottom:12px;">
+          <div class="trace-list-filters">
+            <input id="trace-search" class="input" style="max-width:280px;" value="${esc(state.traceSearch)}" placeholder="搜索任务编号、标题或负责人..." data-action="trace-search" aria-label="搜索执行记录">
+            <select class="select" style="width:auto;min-width:140px;" data-action="trace-project" aria-label="项目筛选">
+              ${[{ id: 'all', name: '全部项目' }, ...PROJECTS.map((project) => ({ id: project.id, name: project.name }))].map((project) => `<option value="${project.id}" ${state.traceProject === project.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}
+            </select>
+            <select class="select" style="width:auto;min-width:140px;" data-action="trace-agent" aria-label="Agent 筛选">
+              ${agentOptions.map((agent) => `<option value="${esc(agent)}" ${state.traceAgent === agent ? 'selected' : ''}>${agent === 'all' ? '全部 Agent' : esc(agent)}</option>`).join('')}
+            </select>
+            <select class="select" style="width:auto;min-width:130px;" data-action="trace-status" aria-label="状态筛选">
+              ${statusOptions.map((status) => `<option value="${esc(status)}" ${state.traceStatus === status ? 'selected' : ''}>${status === 'all' ? '全部状态' : esc(status)}</option>`).join('')}
+            </select>
+            <span class="trace-list-count">${rows.length} 条执行记录</span>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>任务</th><th>项目</th><th>Agent</th><th>状态</th><th>当前步骤</th><th>耗时</th><th>Token / 成本</th><th>失败分类</th><th>更新</th><th></th></tr></thead>
+            <tbody>
+              ${rows.length ? rows.map((task) => {
+                const trace = buildTaskTrace(task);
+                return `<tr class="row-click" data-action="open-trace" data-id="${task.id}" tabindex="0">
+                  <td><div class="cap-name"><b>${esc(task.title)}</b><small>${esc(task.id)} · ${esc(task.owner || '未分配')}</small></div></td>
+                  <td>${esc(projectById(task.projectId)?.name || '—')}</td>
+                  <td><span class="tag">${esc(taskType(task))}</span></td>
+                  <td>${pill(task.status)}</td>
+                  <td><span class="trace-current-step">${esc(trace.currentStep)}</span></td>
+                  <td class="nowrap">${esc(task.duration)}</td>
+                  <td><span class="trace-cost-cell"><b>${traceMoney(trace.cost)}</b><small>${traceTokenText(trace.tokens)} tokens</small></span></td>
+                  <td>${trace.failure ? `<span class="pill danger">${esc(trace.failure.category)}</span>` : '<span class="muted">—</span>'}</td>
+                  <td class="nowrap">${esc(task.updated)}</td>
+                  <td><span class="card-link">执行记录 →</span></td>
+                </tr>`;
+              }).join('') : `<tr><td colspan="10">${emptyTable('没有匹配的执行记录')}</td></tr>`}
+            </tbody>
+          </table></div>
+        </div>
+      </section>`;
+  }
+
   function renderObservability() {
+    const tracesRoute = state.route === '#/observability/traces';
+    state.obsTab = tracesRoute ? 'traces' : 'overview';
     const metrics = METRICS[state.timeRange] || METRICS['7d'];
     const alerts = ALERTS.filter((alert) => state.obsProject === 'all' || alert.projectId === state.obsProject);
+    const tabs = obsTabs();
+    if (state.obsTab === 'traces') {
+      return `${pageHead('可观测', 'Agent 执行记录 · 全部项目 · 点击任意任务下钻', '')}${tabs}${renderTraceList()}`;
+    }
     return `
       ${pageHead('可观测', `平台与项目视图 · 指标、日志、链路与 LLM 观测`, `
         <div class="segmented">${[{ id: '1h', label: '近 1 小时' }, { id: '24h', label: '24 小时' }, { id: '7d', label: '7 天' }].map((item) => `<button class="${state.timeRange === item.id ? 'active' : ''}" type="button" data-action="time-range" data-range="${item.id}">${item.label}</button>`).join('')}</div>
@@ -4779,6 +5633,7 @@ func Next(state State, picked bool) State {
           <option value="all" ${state.obsProject === 'all' ? 'selected' : ''}>全部项目</option>
           ${PROJECTS.map((project) => `<option value="${project.id}" ${state.obsProject === project.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}
         </select>`)}
+      ${tabs}
       <div class="kpi-grid">
         ${kpi('平台可用性', '99.96%', '<span class="kpi-delta up">SLO 99.5%</span> 本月', { icon: 'check', hero: true })}
         ${kpi('API p95', '218ms', '<span class="kpi-delta up">↓ 12ms</span> 较昨日', { icon: 'chart' })}
@@ -5084,8 +5939,8 @@ func Next(state State, picked bool) State {
         <thead><tr><th>版本</th><th>时间</th><th>状态</th><th>负责人</th><th>说明</th></tr></thead>
         <tbody>
           <tr><td><b>v1.8.2</b></td><td>2026-10-24 10:00</td><td>${pill('金丝雀 10%')}</td><td>刘洋</td><td>导航入口配置、迭代发布改进</td></tr>
-          <tr><td><b>v1.8.1</b></td><td>2026-10-18 15:20</td><td>${pill('成功')}</td><td>刘洋</td><td>MCP 热加载性能优化</td></tr>
-          <tr><td><b>v1.8.0</b></td><td>2026-10-12 11:00</td><td>${pill('成功')}</td><td>刘洋</td><td>能力中心 2.0</td></tr>
+          <tr><td><b>v1.8.1</b></td><td>2026-10-18 15:20</td><td>${pill('成功')}</td><td>刘洋</td><td>Agent 任务执行优化</td></tr>
+          <tr><td><b>v1.8.0</b></td><td>2026-10-12 11:00</td><td>${pill('成功')}</td><td>刘洋</td><td>可观测 2.0</td></tr>
         </tbody>
       </table></div>`)}
     `;
@@ -5206,8 +6061,7 @@ func Next(state State, picked bool) State {
         ${[
           { type: 'project', id: 'p-order', title: '订单中心', sub: '项目空间 · ORDER', icon: 'grid', route: '#/requirements' },
           { type: 'requirement', id: 'RQ-101', title: '订单履约超时预警', sub: '需求 · v2.4', icon: 'layers', route: '#/requirements' },
-          { type: 'task', id: 'T-203', title: 'Coding · 订单状态机可视化', sub: 'Agent 任务 · 待审批', icon: 'bot', route: '#/agents' },
-          { type: 'capability', id: 'CAP-002', title: '需求创建', sub: '能力 · requirement.create', icon: 'cap', route: '#/capabilities' }
+          { type: 'task', id: 'T-203', title: 'Coding · 订单状态机可视化', sub: 'Agent 任务 · 待审批', icon: 'bot', route: '#/agents' }
         ].map((item) => searchItem(item)).join('')}`;
       box.classList.add('open');
       return;
@@ -5216,7 +6070,6 @@ func Next(state State, picked bool) State {
     PROJECTS.filter((item) => `${item.name} ${item.code} ${item.owner}`.toLowerCase().includes(q)).slice(0, 2).forEach((item) => results.push({ type: 'project', id: item.id, title: item.name, sub: `项目 · ${item.code} · ${item.owner}`, icon: 'grid', route: '#/requirements' }));
     REQUIREMENTS.filter((item) => `${item.id} ${item.title}`.toLowerCase().includes(q)).slice(0, 3).forEach((item) => results.push({ type: 'requirement', id: item.id, title: item.title, sub: `需求 · ${item.id} · ${item.status}`, icon: 'layers', route: '#/requirements' }));
     TASKS.filter((item) => `${item.id} ${item.title} ${item.agent}`.toLowerCase().includes(q)).slice(0, 2).forEach((item) => results.push({ type: 'task', id: item.id, title: item.title, sub: `Agent · ${item.status}`, icon: 'bot', route: '#/agents' }));
-    CAPABILITIES.filter((item) => `${item.name} ${item.tool} ${item.owner}`.toLowerCase().includes(q)).slice(0, 2).forEach((item) => results.push({ type: 'capability', id: item.id, title: item.name, sub: `能力 · ${item.tool}`, icon: 'cap', route: '#/capabilities' }));
     APPS.filter((item) => item.name.toLowerCase().includes(q)).slice(0, 2).forEach((item) => results.push({ type: 'app', id: item.id, title: item.name, sub: `应用 · ${projectById(item.projectId)?.name || ''}`, icon: 'server', route: '#/runtime' }));
     box.innerHTML = results.length
       ? `<div class="search-group-label">搜索结果</div>${results.slice(0, 9).map((item) => searchItem(item)).join('')}`
@@ -6084,6 +6937,22 @@ func Next(state State, picked bool) State {
         if (action === 'open-release') { openReleaseDrawer(id); return; }
         if (action === 'req-tab') { state.reqTab = target.dataset.tab; if (taskIdFromRoute()) { navigate('#/requirements'); return; } renderMain(); return; }
         if (action === 'agent-tab') { state.agentTab = target.dataset.tab; renderMain(); return; }
+        if (action === 'obs-tab') { state.obsTab = target.dataset.tab; navigate(target.dataset.tab === 'traces' ? '#/observability/traces' : '#/observability'); return; }
+        if (action === 'task-tab') {
+          const taskId = target.dataset.id || taskIdFromRoute();
+          if (!taskId) return;
+          navigate(target.dataset.tab === 'trace' ? `#/tasks/${encodeURIComponent(taskId)}/trace` : `#/tasks/${encodeURIComponent(taskId)}`);
+          return;
+        }
+        if (action === 'trace-view') { state.traceView = target.dataset.view === 'simple' ? 'simple' : 'full'; renderMain(); return; }
+        if (action === 'open-trace') { navigate(`#/tasks/${encodeURIComponent(id)}/trace`); return; }
+        if (action === 'trace-step') { openTraceStepDrawer(target.dataset.task, target.dataset.step); return; }
+        if (action === 'trace-copy-link') { copyTraceLink(target.dataset.id); return; }
+        if (action === 'trace-export') { toast('支持包已生成（演示）：执行记录 + 日志摘要 + 配置摘要。', 'success', '导出支持包'); return; }
+        if (action === 'trace-to-task') { closeOverlay(); navigate(`#/tasks/${encodeURIComponent(target.dataset.id)}`); return; }
+        if (action === 'trace-artifact') { openTraceArtifactDrawer(target.dataset.kind, target.dataset.id, target.dataset.task); return; }
+        if (action === 'trace-artifact-mr') { closeOverlay(); openMrPage(target.dataset.repo, target.dataset.id); return; }
+        if (action === 'trace-artifact-diff') { openTaskFileDiff(target.dataset.id, target.dataset.path); return; }
         if (action === 'req-page') { state.reqPage = Number(target.dataset.page) || 1; renderMain(); return; }
         if (action === 'reset-req-filters') { resetRequirementFilters(); renderMain(); return; }
         if (action === 'defect-page') { state.defectPage = Number(target.dataset.page) || 1; renderMain(); return; }
@@ -6214,8 +7083,6 @@ func Next(state State, picked bool) State {
         if (action === 'create-ops-task') { createOpsTask(id); return; }
         if (action === 'refresh-policy') { state.policyVersion += 0; toast(`策略已是最新 v${state.policyVersion}。`, 'info'); return; }
         if (action === 'cap-risk') { state.capRisk = target.dataset.risk; renderMain(); return; }
-        if (action === 'open-cap') { openCapabilityDrawer(id); return; }
-        if (action === 'goto-mcp-test') { state.mcpTool = id; closeOverlay(); navigate('#/mcp-test'); return; }
         if (action === 'copy-schema') { copySchema(id); return; }
         if (action === 'new-user') { openNewUserForm(); return; }
         if (action === 'toggle-user') { toggleUser(id); return; }
@@ -6233,6 +7100,9 @@ func Next(state State, picked bool) State {
       const action = target.dataset.action;
       const id = target.dataset.id;
       if (action === 'pipeline-type-filter') { state.pipelineTypeFilter = target.value; renderMain(); return; }
+      if (action === 'trace-project') { state.traceProject = target.value; renderMain(); return; }
+      if (action === 'trace-agent') { state.traceAgent = target.value; renderMain(); return; }
+      if (action === 'trace-status') { state.traceStatus = target.value; renderMain(); return; }
       if (action === 'prod-release-select') { openProdRunForm(id, target.value); return; }
       if (action === 'iteration-switch') { state.iterationId = target.value; resetRequirementFilters(); resetDefectFilters(); renderMain(); return; }
       if (action === 'req-status-filter') { state.reqStatusFilter = target.value; state.reqPage = 1; renderMain(); return; }
@@ -6296,6 +7166,7 @@ func Next(state State, picked bool) State {
         return;
       }
       if (id === 'cap-search') { state.capSearch = event.target.value; rerenderPreserve('cap-search'); return; }
+      if (id === 'trace-search') { state.traceSearch = event.target.value; rerenderPreserve('trace-search'); return; }
       if (id === 'audit-search') { state.auditSearch = event.target.value; rerenderPreserve('audit-search'); return; }
     });
 
@@ -6451,9 +7322,6 @@ func Next(state State, picked bool) State {
     } else if (type === 'task') {
       const task = taskById(id);
       if (task) openTaskPage(task.id);
-    } else if (type === 'capability') {
-      state.pendingCapId = id;
-      navigate('#/capabilities');
     } else if (type === 'app') {
       const app = appById(id);
       if (app) { state.projectId = app.projectId; state.pendingAppId = app.id; }
@@ -7672,7 +8540,6 @@ func Next(state State, picked bool) State {
     }
     state.pendingReqId = null;
     state.pendingTaskId = null;
-    state.pendingCapId = null;
     state.pendingAppId = null;
   }
 
