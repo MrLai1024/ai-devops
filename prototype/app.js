@@ -41,6 +41,7 @@
     brain: '<path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .3 0 .6.1.9A3.5 3.5 0 0 0 4.5 14a3.5 3.5 0 0 0 3 5.5c.5 0 1-.1 1.5-.4V3.4c-.5-.2-1-.4-1.5-.4Z"/><path d="M14.5 3A3.5 3.5 0 0 1 18 6.5c0 .3 0 .6-.1.9A3.5 3.5 0 0 1 19.5 14a3.5 3.5 0 0 1-3 5.5c-.5 0-1-.1-1.5-.4V3.4c.5-.2 1-.4 1.5-.4Z"/><path d="M9 8H7"/><path d="M15 8h2"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
     terminal: '<path d="m5 7 4 4-4 4"/><path d="M12 17h6"/>',
+    plug: '<path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8Z"/><path d="M12 17v5"/>',
     arrowUp: '<path d="m6 15 6-6 6 6"/>',
     arrowDown: '<path d="m6 9 6 6 6-6"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
@@ -800,8 +801,8 @@
     {
       id: 'order-api', name: 'order-api', projectId: 'p-order', repo: 'platform/order-api',
       envs: {
-        prod: { version: 'v2.4.0', status: '健康', pods: '3/3', cpu: 38, mem: 62, lastDeploy: '2026-10-24 10:08', digest: 'sha256:8f3a9c2e7b41', url: 'https://order-api.order.apps.ai-devops.local', namespace: 'app-order-prod' },
-        test: { version: 'v2.4.0-rc3', status: '健康', pods: '2/2', cpu: 26, mem: 48, lastDeploy: '2026-10-24 09:12', digest: 'sha256:3c1d7f9a2b08', url: 'https://order-api.order.test.apps.ai-devops.local', namespace: 'app-order-test' }
+        prod: { version: 'v2.4.0', status: '健康', pods: '3/3', cpu: 38, mem: 62, lastDeploy: '2026-10-23 18:40', digest: 'sha256:8f3a9c2e7b41', url: 'https://order-api.order.apps.ai-devops.local', namespace: 'app-order-prod' },
+        test: { version: 'v2.4.0-rc3', status: '健康', pods: '2/2', cpu: 26, mem: 48, lastDeploy: '2026-10-24 10:08', digest: 'sha256:3c1d7f9a2b08', url: 'https://order-api.order.test.apps.ai-devops.local', namespace: 'app-order-test' }
       }
     },
     {
@@ -815,7 +816,7 @@
       id: 'order-worker', name: 'order-worker', projectId: 'p-order', repo: 'platform/order-worker',
       envs: {
         prod: { version: 'v2.3.9', status: '健康', pods: '2/2', cpu: 44, mem: 58, lastDeploy: '2026-10-18 16:20', digest: 'sha256:5b8f0a2c7d19', url: 'https://order-worker.order.apps.ai-devops.local', namespace: 'app-order-prod' },
-        test: { version: 'v2.4.0-rc2', status: '健康', pods: '1/1', cpu: 31, mem: 44, lastDeploy: '2026-10-24 09:20', digest: 'sha256:b4e2d7c0a918', url: 'https://order-worker.order.test.apps.ai-devops.local', namespace: 'app-order-test' }
+        test: { version: 'v2.4.0-rc2', status: '健康', pods: '1/1', cpu: 31, mem: 44, lastDeploy: '2026-10-24 10:00', digest: 'sha256:b4e2d7c0a918', url: 'https://order-worker.order.test.apps.ai-devops.local', namespace: 'app-order-test' }
       }
     },
     {
@@ -1250,6 +1251,10 @@ func Next(state State, picked bool) State {
 
   const MRS = [
     {
+      id: '!125', repoId: 'repo-order-api', projectId: 'p-order', title: 'feat: 履约节点配置化与订单拆单', author: 'Coding Agent', source: 'feat/fulfillment-config', target: 'main', status: '已合并', updated: '10:06',
+      checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '成功' }]
+    },
+    {
       id: '!128', repoId: 'repo-order-api', projectId: 'p-order', title: 'feat: 订单履约超时预警', author: 'Coding Agent', source: 'feat/order-timeout', target: 'main', status: '待评审', updated: '10:18',
       checks: [{ name: 'build', status: '成功' }, { name: 'test', status: '成功' }, { name: 'scan', status: '成功' }, { name: 'review', status: '待处理' }]
     },
@@ -1272,6 +1277,16 @@ func Next(state State, picked bool) State {
   ];
 
   const MR_EXTRAS = {
+    '!125': {
+      description: '将履约节点改为可配置，新增拆单与履约事件接口，并同步调整订单创建与节点查询契约。',
+      requirementId: 'RQ-111',
+      reviews: [{ id: 'RV-125-1', author: '张明', event: 'APPROVED', time: '10:05', body: '契约变更已确认；拆单接口保持向后兼容，破坏性变更进入发布评审。', dismissed: false }],
+      mergedAt: '10:06',
+      comments: [
+        { id: 'MC-125-1', author: '陈晨', time: '10:03', kind: 'comment', content: '拆单接口的 items 校验已补充单测，openapi.yaml 已同步。' },
+        { id: 'MC-125-2', author: '张明', time: '10:05', kind: 'comment', content: '破坏性变更已在 API 目录标记，合并后观察 test 验证结果。' }
+      ]
+    },
     '!128': {
       description: '新增履约超时阈值读取与预警通知，补充超时判断单测。',
       requirementId: 'RQ-101',
@@ -1315,6 +1330,459 @@ func Next(state State, picked bool) State {
     }
   };
   MRS.forEach((mr) => Object.assign(mr, MR_EXTRAS[mr.id] || { description: '', requirementId: null, comments: [] }));
+
+  /* ---------------- static data: API catalog ---------------- */
+  const API_SERVICE_CONTRACTS = [
+    {
+      serviceId: 'order-api', projectId: 'p-order', appId: 'app-order', repoId: 'repo-order-api',
+      openapiPath: 'server/openapi.yaml', stack: 'Go · PostgreSQL',
+      integrationRev: 5, testRev: 5, prodRev: 4,
+      integrationCommit: 'a1f3c9e', testCommit: 'a1f3c9e', prodCommit: '8f3a9c2',
+      testDeployedAt: '2026-10-24 10:08', prodDeployedAt: '2026-10-23 18:40',
+      parsedAt: '10:08', status: 'ok', note: ''
+    },
+    {
+      serviceId: 'order-worker', projectId: 'p-order', appId: 'app-order', repoId: 'repo-order-worker',
+      openapiPath: 'server/openapi.yaml', stack: 'Go · Worker',
+      integrationRev: 4, testRev: 4, prodRev: 3,
+      integrationCommit: 'c9a4f02', testCommit: 'c9a4f02', prodCommit: '5b8f0a2',
+      testDeployedAt: '2026-10-24 10:00', prodDeployedAt: '2026-10-18 16:20',
+      parsedAt: '09:58', status: 'warning', note: 'openapi.yaml 第 42 行 responses.200.schema 缺少 type；已沿用上一有效快照 rev 4，修复合并后自动更新。'
+    },
+    {
+      serviceId: 'customer-portal', projectId: 'p-customer', appId: 'app-crm', repoId: 'repo-customer-portal',
+      openapiPath: 'server/openapi.yaml', stack: 'Node.js · Vue 3',
+      integrationRev: 4, testRev: 4, prodRev: 3,
+      integrationCommit: 'd2e8a77', testCommit: 'd2e8a77', prodCommit: 'a7c2e10',
+      testDeployedAt: '2026-10-23 17:10', prodDeployedAt: '2026-10-23 18:40',
+      parsedAt: '09:18', status: 'ok', note: ''
+    },
+    {
+      serviceId: 'support-bot', projectId: 'p-support', appId: 'app-support', repoId: 'repo-support-bot',
+      openapiPath: 'server/openapi.yaml', stack: 'Python · FastAPI',
+      integrationRev: 3, testRev: 2, prodRev: 0,
+      integrationCommit: 'e5f1b90', testCommit: 'b8d1c47', prodCommit: null,
+      testDeployedAt: '2026-10-24 09:30', prodDeployedAt: null,
+      parsedAt: '09:30', status: 'ok', note: ''
+    }
+  ];
+
+  function makeApiEndpoint(endpoint) {
+    const contract = API_SERVICE_CONTRACTS.find((item) => item.serviceId === endpoint.serviceId);
+    return {
+      projectId: contract.projectId,
+      appId: contract.appId,
+      deprecated: false,
+      removedRev: null,
+      lastChangeRev: endpoint.sinceRev || 1,
+      auth: 'Bearer JWT',
+      params: [],
+      requestBody: null,
+      responses: [],
+      errors: [],
+      requirementIds: [],
+      mrIds: [],
+      taskIds: [],
+      openapiLine: 20,
+      ...endpoint
+    };
+  }
+
+  const API_ENDPOINTS = [
+    makeApiEndpoint({
+      id: 'API-ORD-001', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders',
+      summary: '查询订单列表', description: '按订单状态、仓库与时间范围分页查询订单，供履约看板与运营列表使用。',
+      tag: '订单查询', sinceRev: 1, lastChangeRev: 5, auth: 'Bearer JWT · order:read', openapiLine: 18,
+      params: [
+        { in: 'query', name: 'status', type: 'string', required: false, desc: '订单状态，多个用逗号分隔' },
+        { in: 'query', name: 'warehouseId', type: 'string', required: false, desc: '仓库 ID' },
+        { in: 'query', name: 'page', type: 'integer', required: false, desc: '页码，默认 1' },
+        { in: 'query', name: 'pageSize', type: 'integer', required: false, desc: '每页条数，默认 20，最大 100' }
+      ],
+      responses: [{
+        status: 200, desc: '订单分页',
+        schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { orderId: { type: 'string' }, status: { type: 'string' }, fulfillmentStage: { type: 'string' }, warehouseId: { type: 'string' }, updatedAt: { type: 'string', format: 'date-time' } } } }, total: { type: 'integer' } } },
+        example: { items: [{ orderId: 'ORD-20261024-001', status: 'PAID', fulfillmentStage: 'PICKING', warehouseId: 'WH-SH-01', updatedAt: '2026-10-24T10:03:00+08:00' }], total: 128 }
+      }],
+      errors: [{ status: 400, code: 'INVALID_STATUS', desc: '状态参数不合法' }, { status: 403, code: 'FORBIDDEN', desc: '缺少 order:read scope' }],
+      requirementIds: ['RQ-118', 'RQ-119'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-002', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders/{orderId}',
+      summary: '查询订单详情', description: '返回订单主信息、履约阶段、商品明细与最近一次状态变更。',
+      tag: '订单查询', sinceRev: 1, lastChangeRev: 4, auth: 'Bearer JWT · order:read', openapiLine: 38,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      responses: [{
+        status: 200, desc: '订单详情',
+        schema: { type: 'object', properties: { orderId: { type: 'string' }, status: { type: 'string' }, fulfillmentStage: { type: 'string' }, warehouseId: { type: 'string' }, items: { type: 'array', items: { type: 'object', properties: { sku: { type: 'string' }, quantity: { type: 'integer' } } } } } },
+        example: { orderId: 'ORD-20261024-001', status: 'PAID', fulfillmentStage: 'PICKING', warehouseId: 'WH-SH-01', items: [{ sku: 'SKU-001', quantity: 2 }] }
+      }],
+      errors: [{ status: 404, code: 'ORDER_NOT_FOUND', desc: '订单不存在' }],
+      requirementIds: ['RQ-119'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-003', serviceId: 'order-api', method: 'POST', path: '/api/apps/order-api/orders',
+      summary: '创建订单', description: '创建订单并初始化履约流程；channel 为本次新增的必填字段。',
+      tag: '订单写入', sinceRev: 1, lastChangeRev: 5, auth: 'Bearer JWT · order:write', openapiLine: 64,
+      requestBody: {
+        required: true, contentType: 'application/json',
+        schema: { type: 'object', required: ['channel', 'items'], properties: { channel: { type: 'string', enum: ['web', 'app', 'openapi'] }, items: { type: 'array', items: { type: 'object', required: ['sku', 'quantity'], properties: { sku: { type: 'string' }, quantity: { type: 'integer', minimum: 1 } } } }, remark: { type: 'string', maxLength: 200 } } },
+        example: { channel: 'openapi', items: [{ sku: 'SKU-001', quantity: 2 }], remark: 'B2B 订单' }
+      },
+      responses: [{ status: 201, desc: '订单已创建', schema: { type: 'object', properties: { orderId: { type: 'string' } } }, example: { orderId: 'ORD-20261024-002' } }],
+      errors: [{ status: 409, code: 'DUPLICATE_ORDER', desc: '重复下单' }, { status: 422, code: 'INVALID_ITEM', desc: '商品信息不合法' }],
+      requirementIds: ['RQ-101', 'RQ-102'], mrIds: ['!125'], taskIds: ['T-203']
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-004', serviceId: 'order-api', method: 'PATCH', path: '/api/apps/order-api/orders/{orderId}/status',
+      summary: '流转订单状态', description: '按履约节点推进订单状态；变更需携带原因与版本号以防并发覆盖。',
+      tag: '订单写入', sinceRev: 2, lastChangeRev: 4, auth: 'Bearer JWT · order:write', openapiLine: 92,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      requestBody: {
+        required: true, contentType: 'application/json',
+        schema: { type: 'object', required: ['to', 'reason', 'version'], properties: { to: { type: 'string' }, reason: { type: 'string' }, version: { type: 'integer' } } },
+        example: { to: 'PICKED', reason: '仓库已拣货', version: 7 }
+      },
+      responses: [{ status: 200, desc: '状态已更新', schema: { type: 'object', properties: { orderId: { type: 'string' }, status: { type: 'string' }, version: { type: 'integer' } } }, example: { orderId: 'ORD-20261024-001', status: 'PICKED', version: 8 } }],
+      errors: [{ status: 409, code: 'INVALID_TRANSITION', desc: '状态流转不合法' }, { status: 422, code: 'STALE_VERSION', desc: '版本号已过期' }],
+      requirementIds: ['RQ-111'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-005', serviceId: 'order-api', method: 'POST', path: '/api/apps/order-api/orders/{orderId}/cancel',
+      summary: '取消订单', description: '取消未发货订单；履约中的订单返回 ORDER_IN_FULFILLMENT。',
+      tag: '订单写入', sinceRev: 2, lastChangeRev: 5, auth: 'Bearer JWT · order:write', openapiLine: 110,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['reason'], properties: { reason: { type: 'string', maxLength: 200 } } }, example: { reason: '客户取消' } },
+      responses: [{ status: 200, desc: '订单已取消', schema: { type: 'object', properties: { orderId: { type: 'string' }, status: { type: 'string' } } }, example: { orderId: 'ORD-20261024-001', status: 'CANCELLED' } }],
+      errors: [{ status: 409, code: 'ORDER_IN_FULFILLMENT', desc: '订单履约中，不能取消' }, { status: 404, code: 'ORDER_NOT_FOUND', desc: '订单不存在' }],
+      requirementIds: ['RQ-113'], mrIds: ['!125'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-006', serviceId: 'order-api', method: 'POST', path: '/api/apps/order-api/orders/{orderId}/split',
+      summary: '拆单', description: '按商品与仓库将订单拆分为多个子订单；本次新增。',
+      tag: '订单写入', sinceRev: 5, lastChangeRev: 5, auth: 'Bearer JWT · order:write', openapiLine: 128,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['items'], properties: { items: { type: 'array', items: { type: 'object', required: ['sku', 'quantity', 'warehouseId'], properties: { sku: { type: 'string' }, quantity: { type: 'integer' }, warehouseId: { type: 'string' } } } } } }, example: { items: [{ sku: 'SKU-001', quantity: 1, warehouseId: 'WH-SH-01' }, { sku: 'SKU-001', quantity: 1, warehouseId: 'WH-GZ-01' }] } },
+      responses: [{ status: 201, desc: '拆单成功', schema: { type: 'object', properties: { childOrderIds: { type: 'array', items: { type: 'string' } } } }, example: { childOrderIds: ['ORD-20261024-001-A', 'ORD-20261024-001-B'] } }],
+      errors: [{ status: 422, code: 'SPLIT_NOT_ALLOWED', desc: '当前状态不允许拆单' }],
+      requirementIds: ['RQ-111'], mrIds: ['!125'], taskIds: ['T-203']
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-007', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders/{orderId}/timeline',
+      summary: '查询履约时间线（已下线）', description: '已由 GET /orders/{orderId}/events 替代；历史调用方需在下次发布前迁移。',
+      tag: '订单查询', sinceRev: 2, lastChangeRev: 5, removedRev: 5, auth: 'Bearer JWT · order:read', openapiLine: 150,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      responses: [{ status: 200, desc: '履约时间线', schema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } } } } }],
+      errors: [{ status: 404, code: 'ORDER_NOT_FOUND', desc: '订单不存在' }],
+      requirementIds: ['RQ-111'], mrIds: ['!125'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-008', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders/{orderId}/events',
+      summary: '查询履约事件', description: '替代履约时间线，支持游标分页与事件类型过滤。',
+      tag: '订单查询', sinceRev: 5, lastChangeRev: 5, auth: 'Bearer JWT · order:read', openapiLine: 170,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }, { in: 'query', name: 'cursor', type: 'string', required: false, desc: '分页游标' }, { in: 'query', name: 'limit', type: 'integer', required: false, desc: '返回条数，默认 20' }],
+      responses: [{ status: 200, desc: '履约事件列表', schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, occurredAt: { type: 'string', format: 'date-time' }, payload: { type: 'object' } } } }, nextCursor: { type: 'string' } } }, example: { items: [{ type: 'STATUS_CHANGED', occurredAt: '2026-10-24T10:03:00+08:00', payload: { from: 'PAID', to: 'PICKED' } }], nextCursor: 'evt_102' } }],
+      errors: [{ status: 404, code: 'ORDER_NOT_FOUND', desc: '订单不存在' }],
+      requirementIds: ['RQ-111'], mrIds: ['!125'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-009', serviceId: 'order-api', method: 'POST', path: '/api/apps/order-api/orders/export',
+      summary: '创建订单导出任务', description: '按筛选条件创建异步导出任务，避免大批量导出阻塞请求。',
+      tag: '订单导出', sinceRev: 4, lastChangeRev: 4, auth: 'Bearer JWT · order:write', openapiLine: 196,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', properties: { status: { type: 'string' }, warehouseId: { type: 'string' }, from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' } } }, example: { status: 'PAID', warehouseId: 'WH-SH-01', from: '2026-10-01', to: '2026-10-24' } },
+      responses: [{ status: 202, desc: '导出任务已创建', schema: { type: 'object', properties: { taskId: { type: 'string' } } }, example: { taskId: 'EXP-20261024-001' } }],
+      errors: [{ status: 429, code: 'EXPORT_TOO_FREQUENT', desc: '导出任务过于频繁' }],
+      requirementIds: ['RQ-104'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-010', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders/export/{taskId}',
+      summary: '查询导出任务', description: '查询导出进度、失败行数与下载地址。',
+      tag: '订单导出', sinceRev: 4, lastChangeRev: 4, auth: 'Bearer JWT · order:read', openapiLine: 218,
+      params: [{ in: 'path', name: 'taskId', type: 'string', required: true, desc: '导出任务 ID' }],
+      responses: [{ status: 200, desc: '导出任务状态', schema: { type: 'object', properties: { status: { type: 'string', enum: ['PENDING', 'RUNNING', 'DONE', 'FAILED'] }, rows: { type: 'integer' }, downloadUrl: { type: 'string', format: 'uri' } } }, example: { status: 'DONE', rows: 12800, downloadUrl: 'https://oss.example.com/exports/EXP-20261024-001.csv' } }],
+      errors: [{ status: 404, code: 'TASK_NOT_FOUND', desc: '导出任务不存在' }],
+      requirementIds: ['RQ-104'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-011', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/fulfillment/nodes',
+      summary: '查询履约节点配置', description: '返回业务线可用的履约节点与 SLA 阈值。',
+      tag: '履约配置', sinceRev: 4, lastChangeRev: 5, auth: 'Bearer JWT · order:read', openapiLine: 240,
+      responses: [{
+        status: 200, desc: '履约节点列表',
+        schema: { type: 'object', properties: { nodes: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, name: { type: 'string' }, businessLine: { type: 'string' }, slaMinutes: { type: 'integer' } } } } } },
+        example: { nodes: [{ code: 'PICKING', name: '拣货', businessLine: 'B2C', slaMinutes: 30 }, { code: 'SHIPPING', name: '发货', businessLine: 'B2C', slaMinutes: 120 }] }
+      }],
+      errors: [{ status: 403, code: 'FORBIDDEN', desc: '缺少 order:read scope' }],
+      requirementIds: ['RQ-117', 'RQ-111'], mrIds: ['!125'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-ORD-012', serviceId: 'order-api', method: 'GET', path: '/api/apps/order-api/orders/{orderId}/status',
+      summary: '查询订单状态（已废弃）', description: '已废弃，请使用 GET /orders/{orderId}；保留至下一主版本。',
+      tag: '订单查询', sinceRev: 1, lastChangeRev: 1, deprecated: true, auth: 'Bearer JWT · order:read', openapiLine: 262,
+      params: [{ in: 'path', name: 'orderId', type: 'string', required: true, desc: '订单 ID' }],
+      responses: [{ status: 200, desc: '订单状态', schema: { type: 'object', properties: { orderId: { type: 'string' }, status: { type: 'string' } } }, example: { orderId: 'ORD-20261024-001', status: 'PAID' } }],
+      errors: [{ status: 404, code: 'ORDER_NOT_FOUND', desc: '订单不存在' }],
+      requirementIds: ['RQ-119'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-WRK-001', serviceId: 'order-worker', method: 'POST', path: '/internal/jobs/{jobId}/retry',
+      summary: '重试履约任务', description: '重新入队失败任务；本次新增必填原因字段。',
+      tag: '任务运维', sinceRev: 3, lastChangeRev: 4, auth: 'Service Token · worker:write', openapiLine: 24,
+      params: [{ in: 'path', name: 'jobId', type: 'string', required: true, desc: '任务 ID' }],
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['reason'], properties: { reason: { type: 'string', maxLength: 200 } } }, example: { reason: '修复后重试' } },
+      responses: [{ status: 202, desc: '已重新入队', schema: { type: 'object', properties: { jobId: { type: 'string' }, attempt: { type: 'integer' } } }, example: { jobId: 'JOB-9012', attempt: 2 } }],
+      errors: [{ status: 409, code: 'JOB_NOT_RETRYABLE', desc: '任务当前不可重试' }],
+      requirementIds: ['RQ-111'], mrIds: ['!126'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-WRK-002', serviceId: 'order-worker', method: 'GET', path: '/internal/jobs/{jobId}',
+      summary: '查询履约任务', description: '返回任务状态、重试次数与最近一次错误。',
+      tag: '任务运维', sinceRev: 1, lastChangeRev: 3, auth: 'Service Token · worker:read', openapiLine: 48,
+      params: [{ in: 'path', name: 'jobId', type: 'string', required: true, desc: '任务 ID' }],
+      responses: [{ status: 200, desc: '任务详情', schema: { type: 'object', properties: { jobId: { type: 'string' }, state: { type: 'string' }, attempts: { type: 'integer' }, lastError: { type: 'string' } } }, example: { jobId: 'JOB-9012', state: 'FAILED', attempts: 1, lastError: 'HEALTH_TIMEOUT' } }],
+      errors: [{ status: 404, code: 'JOB_NOT_FOUND', desc: '任务不存在' }],
+      requirementIds: ['RQ-111'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-WRK-003', serviceId: 'order-worker', method: 'GET', path: '/internal/jobs',
+      summary: '查询任务列表', description: '按状态分页查询履约任务；本次新增 state 过滤参数。',
+      tag: '任务运维', sinceRev: 2, lastChangeRev: 4, auth: 'Service Token · worker:read', openapiLine: 66,
+      params: [{ in: 'query', name: 'state', type: 'string', required: false, desc: '任务状态' }, { in: 'query', name: 'limit', type: 'integer', required: false, desc: '返回条数，默认 50' }],
+      responses: [{ status: 200, desc: '任务列表', schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { jobId: { type: 'string' }, state: { type: 'string' }, attempts: { type: 'integer' } } } } } } }],
+      errors: [{ status: 400, code: 'INVALID_STATE', desc: '状态参数不合法' }],
+      requirementIds: ['RQ-111'], mrIds: ['!126'], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-WRK-004', serviceId: 'order-worker', method: 'GET', path: '/healthz',
+      summary: '健康检查', description: '集群内探针使用，不对外暴露，不需要鉴权。',
+      tag: '运行时', sinceRev: 1, lastChangeRev: 1, auth: '无需鉴权 · 集群内探针', openapiLine: 84,
+      responses: [{ status: 200, desc: '服务健康', schema: { type: 'object', properties: { status: { type: 'string' } } }, example: { status: 'ok' } }],
+      errors: [],
+      requirementIds: [], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-001', serviceId: 'customer-portal', method: 'GET', path: '/api/apps/customer-portal/customers',
+      summary: '查询客户列表', description: '按分层与活跃度分页查询客户。',
+      tag: '客户查询', sinceRev: 1, lastChangeRev: 1, auth: 'Bearer JWT · customer:read', openapiLine: 16,
+      params: [{ in: 'query', name: 'tier', type: 'string', required: false, desc: '客户分层：S/A/B/C' }, { in: 'query', name: 'page', type: 'integer', required: false, desc: '页码，默认 1' }],
+      responses: [{ status: 200, desc: '客户分页', schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { customerId: { type: 'string' }, name: { type: 'string' }, tier: { type: 'string' } } } }, total: { type: 'integer' } } }, example: { items: [{ customerId: 'C-1001', name: '示例客户', tier: 'A' }], total: 352 } }],
+      errors: [{ status: 403, code: 'FORBIDDEN', desc: '缺少 customer:read scope' }],
+      requirementIds: ['RQ-106'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-002', serviceId: 'customer-portal', method: 'GET', path: '/api/apps/customer-portal/customers/{customerId}',
+      summary: '查询客户详情', description: '返回客户基本信息、分层与标签。',
+      tag: '客户查询', sinceRev: 1, lastChangeRev: 1, auth: 'Bearer JWT · customer:read', openapiLine: 36,
+      params: [{ in: 'path', name: 'customerId', type: 'string', required: true, desc: '客户 ID' }],
+      responses: [{ status: 200, desc: '客户详情', schema: { type: 'object', properties: { customerId: { type: 'string' }, tier: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } } } }, example: { customerId: 'C-1001', tier: 'A', tags: ['高价值', '复购'] } }],
+      errors: [{ status: 404, code: 'CUSTOMER_NOT_FOUND', desc: '客户不存在' }],
+      requirementIds: ['RQ-106'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-003', serviceId: 'customer-portal', method: 'POST', path: '/api/apps/customer-portal/customers/tags/import',
+      summary: '批量导入客户标签', description: '上传 CSV 同步导入标签；大数据量请使用异步导入任务。',
+      tag: '客户标签', sinceRev: 3, lastChangeRev: 3, auth: 'Bearer JWT · customer:write', openapiLine: 58,
+      requestBody: { required: true, contentType: 'multipart/form-data', schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } }, example: { file: 'customers-tags.csv' } },
+      responses: [{ status: 202, desc: '导入完成', schema: { type: 'object', properties: { imported: { type: 'integer' }, failed: { type: 'integer' } } }, example: { imported: 980, failed: 20 } }],
+      errors: [{ status: 422, code: 'INVALID_CSV', desc: 'CSV 格式不合法' }],
+      requirementIds: ['RQ-105'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-004', serviceId: 'customer-portal', method: 'POST', path: '/api/apps/customer-portal/customers/tags/imports',
+      summary: '创建标签导入任务', description: '创建异步导入任务，适用于十万行以上文件。',
+      tag: '客户标签', sinceRev: 4, lastChangeRev: 4, auth: 'Bearer JWT · customer:write', openapiLine: 80,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['fileName', 'rows'], properties: { fileName: { type: 'string' }, rows: { type: 'integer' } } }, example: { fileName: 'tags-20261020.csv', rows: 100000 } },
+      responses: [{ status: 202, desc: '导入任务已创建', schema: { type: 'object', properties: { importId: { type: 'string' } } }, example: { importId: 'IMP-20261020-001' } }],
+      errors: [{ status: 413, code: 'FILE_TOO_LARGE', desc: '文件超过 100MB' }],
+      requirementIds: ['RQ-105'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-005', serviceId: 'customer-portal', method: 'GET', path: '/api/apps/customer-portal/customers/tags/imports/{importId}',
+      summary: '查询标签导入任务', description: '查询导入进度、失败行数与错误报告地址。',
+      tag: '客户标签', sinceRev: 4, lastChangeRev: 4, auth: 'Bearer JWT · customer:read', openapiLine: 102,
+      params: [{ in: 'path', name: 'importId', type: 'string', required: true, desc: '导入任务 ID' }],
+      responses: [{ status: 200, desc: '导入任务状态', schema: { type: 'object', properties: { status: { type: 'string' }, failedRows: { type: 'integer' }, reportUrl: { type: 'string', format: 'uri' } } }, example: { status: 'DONE', failedRows: 12, reportUrl: 'https://oss.example.com/imports/IMP-20261020-001-errors.csv' } }],
+      errors: [{ status: 404, code: 'IMPORT_NOT_FOUND', desc: '导入任务不存在' }],
+      requirementIds: ['RQ-105'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-006', serviceId: 'customer-portal', method: 'GET', path: '/api/apps/customer-portal/segments',
+      summary: '查询客户分层', description: '返回分层规则与各层客户数量。',
+      tag: '客户分层', sinceRev: 4, lastChangeRev: 4, auth: 'Bearer JWT · customer:read', openapiLine: 124,
+      responses: [{ status: 200, desc: '分层列表', schema: { type: 'object', properties: { segments: { type: 'array', items: { type: 'object', properties: { tier: { type: 'string' }, count: { type: 'integer' } } } } } }, example: { segments: [{ tier: 'S', count: 42 }, { tier: 'A', count: 188 }] } }],
+      errors: [], requirementIds: ['RQ-106'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-CRM-007', serviceId: 'customer-portal', method: 'POST', path: '/api/apps/customer-portal/customers/{customerId}/tags',
+      summary: '添加客户标签', description: '为单个客户追加标签；重复标签自动忽略。',
+      tag: '客户标签', sinceRev: 2, lastChangeRev: 2, auth: 'Bearer JWT · customer:write', openapiLine: 146,
+      params: [{ in: 'path', name: 'customerId', type: 'string', required: true, desc: '客户 ID' }],
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['tags'], properties: { tags: { type: 'array', items: { type: 'string' } } } }, example: { tags: ['高价值', '复购'] } },
+      responses: [{ status: 201, desc: '标签已添加', schema: { type: 'object', properties: { customerId: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } } } }, example: { customerId: 'C-1001', tags: ['高价值', '复购'] } }],
+      errors: [{ status: 404, code: 'CUSTOMER_NOT_FOUND', desc: '客户不存在' }],
+      requirementIds: ['RQ-105'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-SUP-001', serviceId: 'support-bot', method: 'POST', path: '/api/apps/support-bot/kb/search',
+      summary: '知识库检索', description: '基于向量检索返回知识片段与引用，供智能问答使用。',
+      tag: '知识库', sinceRev: 3, lastChangeRev: 3, auth: 'Bearer JWT · support:read', openapiLine: 18,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['query'], properties: { query: { type: 'string', maxLength: 500 }, topK: { type: 'integer', minimum: 1, maximum: 10 } } }, example: { query: '如何修改收货地址', topK: 3 } },
+      responses: [{ status: 200, desc: '检索结果', schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { docId: { type: 'string' }, title: { type: 'string' }, score: { type: 'number' }, snippet: { type: 'string' } } } } } }, example: { items: [{ docId: 'doc-4', title: '客服知识库接入说明', score: 0.92, snippet: '地址修改需在订单发货前操作…' }] } }],
+      errors: [{ status: 422, code: 'EMPTY_QUERY', desc: '查询内容为空' }],
+      requirementIds: ['RQ-107'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-SUP-002', serviceId: 'support-bot', method: 'POST', path: '/api/apps/support-bot/chat',
+      summary: '智能问答', description: '在会话中发送消息并返回答案与引用；支持多轮上下文。',
+      tag: '智能问答', sinceRev: 1, lastChangeRev: 1, auth: 'Bearer JWT · support:write', openapiLine: 44,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['sessionId', 'message'], properties: { sessionId: { type: 'string' }, message: { type: 'string', maxLength: 2000 } } }, example: { sessionId: 'S-9001', message: '订单一直未发货怎么办？' } },
+      responses: [{ status: 200, desc: '回答与引用', schema: { type: 'object', properties: { answer: { type: 'string' }, references: { type: 'array', items: { type: 'object' } } } }, example: { answer: '建议先查看履约节点；超过 SLA 可提交工单。', references: [{ docId: 'doc-4', title: '客服知识库接入说明' }] } }],
+      errors: [{ status: 409, code: 'SESSION_CLOSED', desc: '会话已结束' }],
+      requirementIds: ['RQ-108'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-SUP-003', serviceId: 'support-bot', method: 'POST', path: '/api/apps/support-bot/conversations',
+      summary: '创建多轮会话', description: '创建会话并绑定渠道与客户；返回会话 ID。',
+      tag: '智能问答', sinceRev: 2, lastChangeRev: 2, auth: 'Bearer JWT · support:write', openapiLine: 68,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['channel'], properties: { channel: { type: 'string', enum: ['web', 'app', 'wecom'] }, customerId: { type: 'string' } } }, example: { channel: 'web', customerId: 'C-1001' } },
+      responses: [{ status: 201, desc: '会话已创建', schema: { type: 'object', properties: { conversationId: { type: 'string' } } }, example: { conversationId: 'S-9001' } }],
+      errors: [{ status: 403, code: 'FORBIDDEN', desc: '缺少 support:write scope' }],
+      requirementIds: ['RQ-108'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-SUP-004', serviceId: 'support-bot', method: 'GET', path: '/api/apps/support-bot/tickets/{ticketId}/summary',
+      summary: '工单自动摘要', description: '返回工单摘要与处理建议；本次新增。',
+      tag: '工单', sinceRev: 3, lastChangeRev: 3, auth: 'Bearer JWT · support:read', openapiLine: 90,
+      params: [{ in: 'path', name: 'ticketId', type: 'string', required: true, desc: '工单 ID' }],
+      responses: [{ status: 200, desc: '工单摘要', schema: { type: 'object', properties: { summary: { type: 'string' }, suggestions: { type: 'array', items: { type: 'string' } } } }, example: { summary: '客户反馈订单三天未发货，已超过 SLA。', suggestions: ['联系仓库确认拣货状态', '按超时规则补偿'] } }],
+      errors: [{ status: 404, code: 'TICKET_NOT_FOUND', desc: '工单不存在' }],
+      requirementIds: ['RQ-109'], mrIds: [], taskIds: []
+    }),
+    makeApiEndpoint({
+      id: 'API-SUP-005', serviceId: 'support-bot', method: 'POST', path: '/api/apps/support-bot/kb/documents/sync',
+      summary: '同步知识库文档', description: '触发文档增量同步与索引重建；本次新增。',
+      tag: '知识库', sinceRev: 3, lastChangeRev: 3, auth: 'Bearer JWT · support:write', openapiLine: 112,
+      requestBody: { required: true, contentType: 'application/json', schema: { type: 'object', required: ['source'], properties: { source: { type: 'string', enum: ['feishu', 'markdown'] } } }, example: { source: 'markdown' } },
+      responses: [{ status: 202, desc: '同步任务已创建', schema: { type: 'object', properties: { syncId: { type: 'string' } } }, example: { syncId: 'SYNC-20261024-001' } }],
+      errors: [{ status: 409, code: 'SYNC_IN_PROGRESS', desc: '已有同步任务进行中' }],
+      requirementIds: ['RQ-115'], mrIds: [], taskIds: []
+    })
+  ];
+
+  const API_CHANGES = [
+    {
+      id: 'CHG-501', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-006',
+      method: 'POST', path: '/api/apps/order-api/orders/{orderId}/split', type: '新增', breaking: false,
+      summary: '新增拆单接口，支持按仓库拆分商品', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-111', taskId: 'T-203', iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'endpoint', before: '—', after: 'POST /orders/{orderId}/split', breaking: false }]
+    },
+    {
+      id: 'CHG-502', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-003',
+      method: 'POST', path: '/api/apps/order-api/orders', type: '修改', breaking: true,
+      summary: '创建订单新增必填字段 channel', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-111', taskId: 'T-203', iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'request.channel', before: '可选 string', after: 'required enum(web, app, openapi)', breaking: true }]
+    },
+    {
+      id: 'CHG-503', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-007',
+      method: 'GET', path: '/api/apps/order-api/orders/{orderId}/timeline', type: '删除', breaking: true,
+      summary: '移除履约时间线接口，由 /events 替代', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-111', taskId: null, iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'endpoint', before: 'GET /orders/{orderId}/timeline', after: '—', breaking: true }]
+    },
+    {
+      id: 'CHG-504', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-008',
+      method: 'GET', path: '/api/apps/order-api/orders/{orderId}/events', type: '新增', breaking: false,
+      summary: '新增履约事件接口，支持游标分页', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-111', taskId: null, iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'endpoint', before: '—', after: 'GET /orders/{orderId}/events', breaking: false }]
+    },
+    {
+      id: 'CHG-505', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-001',
+      method: 'GET', path: '/api/apps/order-api/orders', type: '修改', breaking: false,
+      summary: '订单列表响应新增 fulfillmentStage 字段', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-118', taskId: null, iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'response.items[].fulfillmentStage', before: '—', after: 'string', breaking: false }]
+    },
+    {
+      id: 'CHG-506', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-005',
+      method: 'POST', path: '/api/apps/order-api/orders/{orderId}/cancel', type: '修改', breaking: false,
+      summary: '取消订单新增错误码 ORDER_IN_FULFILLMENT', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-113', taskId: null, iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'responses.409.code', before: '—', after: 'ORDER_IN_FULFILLMENT', breaking: false }]
+    },
+    {
+      id: 'CHG-507', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-011',
+      method: 'GET', path: '/api/apps/order-api/fulfillment/nodes', type: '修改', breaking: true,
+      summary: '履约节点 slaMinutes 由 string 改为 integer', at: '2026-10-24 10:06', rev: 5, mrId: '!125',
+      requirementId: 'RQ-117', taskId: null, iterationId: 'it-24', commit: 'a1f3c9e',
+      details: [{ label: 'response.nodes[].slaMinutes', before: 'string', after: 'integer', breaking: true }]
+    },
+    {
+      id: 'CHG-508', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-004',
+      method: 'PATCH', path: '/api/apps/order-api/orders/{orderId}/status', type: '修改', breaking: false,
+      summary: '状态流转新增可选 reason 字段', at: '2026-10-22 16:20', rev: 4, mrId: null,
+      requirementId: 'RQ-111', taskId: null, iterationId: 'it-24', commit: '8f3a9c2',
+      details: [{ label: 'request.reason', before: '—', after: 'optional string', breaking: false }]
+    },
+    {
+      id: 'CHG-509', projectId: 'p-order', appId: 'app-order', serviceId: 'order-api', apiId: 'API-ORD-009',
+      method: 'POST', path: '/api/apps/order-api/orders/export', type: '修改', breaking: false,
+      summary: '导出筛选新增 from / to 日期范围', at: '2026-10-22 16:12', rev: 4, mrId: null,
+      requirementId: 'RQ-104', taskId: null, iterationId: 'it-24', commit: '8f3a9c2',
+      details: [{ label: 'request.from / to', before: '—', after: 'optional date', breaking: false }]
+    },
+    {
+      id: 'CHG-510', projectId: 'p-order', appId: 'app-order', serviceId: 'order-worker', apiId: 'API-WRK-001',
+      method: 'POST', path: '/internal/jobs/{jobId}/retry', type: '修改', breaking: true,
+      summary: '任务重试新增必填 reason 字段', at: '2026-10-24 09:58', rev: 4, mrId: '!126',
+      requirementId: 'RQ-111', taskId: null, iterationId: 'it-24', commit: 'c9a4f02',
+      details: [{ label: 'request.reason', before: '—', after: 'required string', breaking: true }]
+    },
+    {
+      id: 'CHG-511', projectId: 'p-order', appId: 'app-order', serviceId: 'order-worker', apiId: 'API-WRK-003',
+      method: 'GET', path: '/internal/jobs', type: '修改', breaking: false,
+      summary: '任务列表新增 state 过滤参数', at: '2026-10-24 09:58', rev: 4, mrId: '!126',
+      requirementId: 'RQ-111', taskId: null, iterationId: 'it-24', commit: 'c9a4f02',
+      details: [{ label: 'query.state', before: '—', after: 'optional string', breaking: false }]
+    },
+    {
+      id: 'CHG-512', projectId: 'p-customer', appId: 'app-crm', serviceId: 'customer-portal', apiId: 'API-CRM-004',
+      method: 'POST', path: '/api/apps/customer-portal/customers/tags/imports', type: '新增', breaking: false,
+      summary: '新增异步标签导入任务接口', at: '2026-10-20 14:10', rev: 4, mrId: null,
+      requirementId: 'RQ-105', taskId: null, iterationId: 'it-23', commit: 'd2e8a77',
+      details: [{ label: 'endpoint', before: '—', after: 'POST /customers/tags/imports', breaking: false }]
+    },
+    {
+      id: 'CHG-513', projectId: 'p-customer', appId: 'app-crm', serviceId: 'customer-portal', apiId: 'API-CRM-005',
+      method: 'GET', path: '/api/apps/customer-portal/customers/tags/imports/{importId}', type: '新增', breaking: false,
+      summary: '新增导入任务查询接口', at: '2026-10-20 14:10', rev: 4, mrId: null,
+      requirementId: 'RQ-105', taskId: null, iterationId: 'it-23', commit: 'd2e8a77',
+      details: [{ label: 'endpoint', before: '—', after: 'GET /customers/tags/imports/{importId}', breaking: false }]
+    },
+    {
+      id: 'CHG-514', projectId: 'p-support', appId: 'app-support', serviceId: 'support-bot', apiId: 'API-SUP-001',
+      method: 'POST', path: '/api/apps/support-bot/kb/search', type: '新增', breaking: false,
+      summary: '新增知识库检索接口', at: '2026-10-24 09:30', rev: 3, mrId: null,
+      requirementId: 'RQ-107', taskId: null, iterationId: 'it-25', commit: 'e5f1b90',
+      details: [{ label: 'endpoint', before: '—', after: 'POST /kb/search', breaking: false }]
+    },
+    {
+      id: 'CHG-515', projectId: 'p-support', appId: 'app-support', serviceId: 'support-bot', apiId: 'API-SUP-004',
+      method: 'GET', path: '/api/apps/support-bot/tickets/{ticketId}/summary', type: '新增', breaking: false,
+      summary: '新增工单自动摘要接口', at: '2026-10-24 09:30', rev: 3, mrId: null,
+      requirementId: 'RQ-109', taskId: null, iterationId: 'it-25', commit: 'e5f1b90',
+      details: [{ label: 'endpoint', before: '—', after: 'GET /tickets/{ticketId}/summary', breaking: false }]
+    },
+    {
+      id: 'CHG-516', projectId: 'p-support', appId: 'app-support', serviceId: 'support-bot', apiId: 'API-SUP-005',
+      method: 'POST', path: '/api/apps/support-bot/kb/documents/sync', type: '新增', breaking: false,
+      summary: '新增知识库文档同步接口', at: '2026-10-24 09:30', rev: 3, mrId: null,
+      requirementId: 'RQ-115', taskId: null, iterationId: 'it-25', commit: 'e5f1b90',
+      details: [{ label: 'endpoint', before: '—', after: 'POST /kb/documents/sync', breaking: false }]
+    }
+  ];
 
   /* ---------------- MR diffs and commits ---------------- */
 
@@ -1370,6 +1838,75 @@ func Next(state State, picked bool) State {
   }
 
   const MR_DIFFS = {
+    '!125': {
+      commits: [
+        {
+          sha: 'a1f3c9e', message: 'feat: fulfillment config and order split', author: 'Coding Agent', time: '10:00',
+          files: [
+            {
+              path: 'server/openapi.yaml',
+              hunks: [diffHunk('@@ -120,7 +120,18 @@ paths:', 120, 120, [
+                '   /orders/{orderId}/split:',
+                '     post:',
+                '       summary: 拆单',
+                '+      security:',
+                '+        - bearerAuth: []',
+                '+      requestBody:',
+                '+        required: true',
+                '       responses:',
+                '         "201":',
+                '-          description: OK',
+                '+          description: 拆单成功',
+                '+          content:',
+                '+            application/json:',
+                '+              schema:',
+                '+                $ref: "#/components/schemas/SplitResult"',
+                '   /orders/{orderId}/timeline:',
+                '-    get:',
+                '-      summary: 查询履约时间线',
+                '   /orders/{orderId}/events:',
+                '+    get:',
+                '+      summary: 查询履约事件',
+                '       responses:',
+                '         "200":'
+              ]),
+              diffHunk('@@ -320,6 +320,10 @@ components/schemas/CreateOrderRequest:', 320, 320, [
+                '     properties:',
+                '       items:',
+                '         type: array',
+                '+      channel:',
+                '+        type: string',
+                '+        enum: [web, app, openapi]',
+                '+      # channel 为新增必填字段（破坏性变更）',
+                '-     required: [items]',
+                '+     required: [items, channel]'
+              ]),
+              diffHunk('@@ -360,7 +360,7 @@ components/schemas/FulfillmentNode:', 360, 360, [
+                '     properties:',
+                '       code:',
+                '         type: string',
+                '       slaMinutes:',
+                '-        type: string',
+                '+        type: integer',
+                '       businessLine:',
+                '         type: string'
+              ])]
+            },
+            {
+              path: 'internal/fulfillment/config.go',
+              hunks: [diffHunk('@@ -18,6 +18,9 @@ func LoadNodes', 18, 18, [
+                ' func LoadNodes(ctx context.Context) ([]Node, error) {',
+                '+  businessLine := ctx.Value(BusinessLineKey)',
+                '+  if businessLine == nil {',
+                '+    return nil, ErrMissingBusinessLine',
+                '   return store.ListNodes(ctx)',
+                ' }'
+              ])]
+            }
+          ]
+        }
+      ]
+    },
     '!128': {
       commits: [
         {
@@ -1849,6 +2386,18 @@ func Next(state State, picked bool) State {
     traceStatus: 'all',
     traceSearch: '',
     traceView: 'full',
+    apiTab: 'list',
+    apiSearch: '',
+    apiAppFilter: 'all',
+    apiServiceFilter: 'all',
+    apiMethodFilter: 'all',
+    apiEnvFilter: 'all',
+    apiChangeSearch: '',
+    apiChangeAppFilter: 'all',
+    apiChangeServiceFilter: 'all',
+    apiChangeTypeFilter: 'all',
+    apiChangeIterationFilter: 'all',
+    apiChangeBreakingOnly: false,
     auditSearch: '',
     navConfig: DEFAULT_NAV.map((item) => ({ ...item })),
     releaseSeq: 103,
@@ -1900,6 +2449,11 @@ func Next(state State, picked bool) State {
   const serviceById = (id) => appById(id);
   const serviceMeta = (id) => SERVICE_META[id] || null;
   const serviceApplication = (id) => APPLICATIONS.find((application) => application.serviceIds.includes(id)) || null;
+  const apiById = (id) => API_ENDPOINTS.find((item) => item.id === id);
+  const apiContractFor = (serviceId) => API_SERVICE_CONTRACTS.find((item) => item.serviceId === serviceId);
+  const projectApiContracts = (projectId) => API_SERVICE_CONTRACTS.filter((item) => item.projectId === projectId);
+  const projectApiEndpoints = (projectId) => API_ENDPOINTS.filter((item) => item.projectId === projectId);
+  const projectApiChanges = (projectId) => API_CHANGES.filter((item) => item.projectId === projectId);
   const projectApplications = (projectId) => APPLICATIONS.filter((item) => item.projectId === projectId);
   const pipelineRunById = (id) => PIPELINES.find((item) => item.id === id);
   const serviceRuns = (serviceId, type = null) => PIPELINES.filter((item) => item.serviceId === serviceId && (!type || item.type === type));
@@ -1944,6 +2498,21 @@ func Next(state State, picked bool) State {
     state.knowledgeSource = 'all';
   }
 
+  function resetApiFilters() {
+    state.apiTab = 'list';
+    state.apiSearch = '';
+    state.apiAppFilter = 'all';
+    state.apiServiceFilter = 'all';
+    state.apiMethodFilter = 'all';
+    state.apiEnvFilter = 'all';
+    state.apiChangeSearch = '';
+    state.apiChangeAppFilter = 'all';
+    state.apiChangeServiceFilter = 'all';
+    state.apiChangeTypeFilter = 'all';
+    state.apiChangeIterationFilter = 'all';
+    state.apiChangeBreakingOnly = false;
+  }
+
   function iterationStats(iterationId) {
     const items = iterationRequirements(iterationId);
     return {
@@ -1964,6 +2533,10 @@ func Next(state State, picked bool) State {
     '#/code': { module: 'projects', page: 'code', sidebar: 'project', title: '代码仓' },
     '#/knowledge': { module: 'projects', page: 'knowledge', sidebar: 'project', title: '知识库' },
     '#/pipelines': { module: 'projects', page: 'pipelines', sidebar: 'project', title: '流水线' },
+    '#/apis': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 目录' },
+    '#/apis/': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 目录' },
+    '#/apis/changes': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 变更记录' },
+    '#/apis/changes/': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 变更记录' },
     '#/runtime': { module: 'projects', page: 'runtime', sidebar: 'project', title: '应用运行' },
     '#/observability': { module: 'projects', page: 'observability', sidebar: 'project', title: '可观测' },
     '#/observability/traces': { module: 'projects', page: 'observability', sidebar: 'project', title: 'Agent 执行记录' },
@@ -2033,6 +2606,37 @@ func Next(state State, picked bool) State {
     return repo;
   }
 
+  const apiRouteInfo = () => {
+    const projectMatch = state.route.match(/^#\/projects\/([^/?#]+)\/apis\/([^/?#]+)\/?$/);
+    if (projectMatch) {
+      try {
+        return { projectId: decodeURIComponent(projectMatch[1]), apiId: decodeURIComponent(projectMatch[2]) };
+      } catch (error) {
+        return null;
+      }
+    }
+    const match = state.route.match(/^#\/apis\/([^/?#]+)\/?$/);
+    if (!match) return null;
+    try {
+      const apiId = decodeURIComponent(match[1]);
+      return apiId === 'changes' ? null : { projectId: null, apiId };
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const isApiChangesRoute = () => state.route === '#/apis/changes' || state.route === '#/apis/changes/';
+
+  function syncApiProject() {
+    const info = apiRouteInfo();
+    const endpoint = info ? apiById(info.apiId) : null;
+    if (!endpoint) return null;
+    if (info.projectId && endpoint.projectId !== info.projectId) return null;
+    state.projectId = info.projectId || endpoint.projectId;
+    state.iterationId = projectById(state.projectId)?.iterationId || state.iterationId;
+    return endpoint;
+  }
+
   const docRouteInfo = () => {
     const match = state.route.match(/^#\/knowledge\/(?:(global)\/)?([^/?#]+)(\/edit)?\/?$/);
     if (!match) return null;
@@ -2085,6 +2689,8 @@ func Next(state State, picked bool) State {
     if (repoRouteInfo()) return '代码仓';
     if (isKnowledgeRoute()) return '知识库';
     if (pipelineRouteInfo()) return '流水线';
+    if (apiRouteInfo()) return '接口详情';
+    if (isApiChangesRoute()) return 'API 变更记录';
     return ROUTES[state.route]?.title || '项目空间';
   }
 
@@ -2103,10 +2709,11 @@ func Next(state State, picked bool) State {
     syncRepoProject();
     syncDocProject();
     syncPipelineProject();
+    syncApiProject();
     const isPipelineRoute = state.route === '#/pipelines' || state.route.startsWith('#/pipelines/');
     const meta = taskIdFromRoute()
       ? ROUTES['#/agents']
-      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (isPipelineRoute ? ROUTES['#/pipelines'] : (ROUTES[state.route] || ROUTES['#/projects']))));
+      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (isPipelineRoute ? ROUTES['#/pipelines'] : (apiRouteInfo() ? ROUTES['#/apis'] : (ROUTES[state.route] || ROUTES['#/projects'])))));
     const sidebar = $('#sidebar');
     const shell = $('#shell');
     if (meta.placeholder || meta.sidebar === 'none' || (meta.sidebar === 'project' && !PROJECTS.length)) {
@@ -2128,6 +2735,7 @@ func Next(state State, picked bool) State {
       { page: 'requirements', label: '需求管理', icon: 'layers', route: '#/requirements' },
       { page: 'agents', label: 'Agent 任务', icon: 'bot', route: '#/agents' },
       { page: 'code', label: '代码仓', icon: 'code', route: '#/code' },
+      { page: 'apis', label: 'API', icon: 'plug', route: '#/apis' },
       { page: 'knowledge', label: '知识库', icon: 'file', route: '#/knowledge' },
       { page: 'pipelines', label: '流水线', icon: 'pipe', route: '#/pipelines' },
       { page: 'observability', label: '可观测', icon: 'chart', route: '#/observability' },
@@ -2171,6 +2779,7 @@ func Next(state State, picked bool) State {
     syncRepoProject();
     syncDocProject();
     syncPipelineProject();
+    syncApiProject();
     const meta = metaArg || ROUTES[state.route] || ROUTES['#/projects'];
     const main = $('#main');
     const scroll = window.scrollY;
@@ -2221,6 +2830,8 @@ func Next(state State, picked bool) State {
       return run ? renderPipelineRunDetail(run.id) : renderPipelineNotFound();
     }
     if (state.route.startsWith('#/pipelines/')) return renderPipelineNotFound('流水线地址无效');
+    const apiInfo = apiRouteInfo();
+    if (apiInfo) return renderApiDetail(apiInfo.apiId, apiInfo.projectId);
     const taskPreviewInfo = taskPreviewRouteInfo();
     if (taskPreviewInfo) return renderTaskPreview(taskPreviewInfo.taskId);
     const taskId = taskIdFromRoute();
@@ -2233,6 +2844,7 @@ func Next(state State, picked bool) State {
       case 'code': return renderCode();
       case 'knowledge': return renderKnowledge();
       case 'pipelines': return renderPipelines();
+      case 'apis': return renderApis();
       case 'runtime': return renderRuntime();
       case 'observability': return renderObservability();
       case 'adminUsers': return renderAdminUsers();
@@ -5686,6 +6298,526 @@ func Next(state State, picked bool) State {
     `;
   }
 
+  /* ---------------- pages: API catalog ---------------- */
+  function apiServiceStatus(serviceId) {
+    const contract = apiContractFor(serviceId);
+    if (!contract) return { key: 'missing', label: '契约缺失', tone: 'danger' };
+    if (contract.status === 'warning') return { key: 'warning', label: '契约异常', tone: 'warning' };
+    return { key: 'ok', label: '契约正常', tone: 'success' };
+  }
+
+  function apiStatus(endpoint) {
+    const contract = apiContractFor(endpoint.serviceId);
+    if (!contract) return { key: 'unknown', label: '契约缺失', tone: 'danger', changed: false };
+    const prodRev = contract.prodRev || 0;
+    if (endpoint.removedRev && endpoint.removedRev <= contract.integrationRev) {
+      const prodServes = endpoint.sinceRev <= prodRev && prodRev < endpoint.removedRev;
+      return { key: 'removed', label: prodServes ? '已下线 · prod 仍生效' : '已下线', tone: prodServes ? 'warning' : 'neutral', changed: false };
+    }
+    if (endpoint.sinceRev > contract.testRev) return { key: 'merged', label: '已合并未部署', tone: 'info', changed: false };
+    if (!prodRev || endpoint.sinceRev > prodRev) return { key: 'test', label: 'test 生效', tone: 'warning', changed: false };
+    const changed = endpoint.lastChangeRev > prodRev;
+    return { key: 'prod', label: changed ? 'prod 生效 · 待发布变更' : 'prod 生效', tone: changed ? 'warning' : 'success', changed };
+  }
+
+  function apiEnvPill(endpoint) {
+    const status = apiStatus(endpoint);
+    return `<span class="api-env-pill ${status.tone}"><span class="dot"></span>${esc(status.label)}</span>`;
+  }
+
+  function apiMethodBadge(method) {
+    return `<span class="method-badge ${String(method).toLowerCase()}">${esc(method)}</span>`;
+  }
+
+  function apiChangeTypePill(type) {
+    const tone = type === '新增' ? 'add' : type === '删除' ? 'remove' : 'modify';
+    return `<span class="api-change-type ${tone}">${esc(type)}</span>`;
+  }
+
+  function apiChangeBreakingTag(change) {
+    return change.breaking ? '<span class="api-change-badge breaking">破坏性</span>' : '<span class="api-change-badge">兼容</span>';
+  }
+
+  function apiChangesFor(apiId) {
+    return API_CHANGES.filter((item) => item.apiId === apiId).slice().sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+  }
+
+  function apiLatestChange(endpoint) {
+    return apiChangesFor(endpoint.id)[0] || null;
+  }
+
+  function apiServiceInventory(projectId = state.projectId) {
+    return APPS.filter((service) => {
+      if (service.projectId !== projectId) return false;
+      if (apiContractFor(service.id)) return true;
+      return /Go|Node|Python|FastAPI/.test(serviceMeta(service.id)?.stack || '');
+    });
+  }
+
+  function apiProjectCoverage(projectId = state.projectId) {
+    const contracts = projectApiContracts(projectId);
+    const services = APPS.filter((app) => app.projectId === projectId);
+    const stackOf = (service) => serviceMeta(service.id)?.stack || '';
+    const apiServices = apiServiceInventory(projectId);
+    const frontend = services.filter((service) => !apiServices.includes(service) && /Vue|React|TypeScript/.test(stackOf(service)));
+    const covered = apiServices.filter((service) => apiContractFor(service.id)).length;
+    return { contracts, services: apiServices, expected: apiServices.length, covered, frontend, totalEndpoints: projectApiEndpoints(projectId).filter((item) => !item.removedRev).length };
+  }
+
+  function apiCurlTarget(endpoint) {
+    const service = appById(endpoint.serviceId);
+    const status = apiStatus(endpoint);
+    if (status.key === 'prod') return { env: 'prod', url: service?.envs?.prod?.url || '', note: '' };
+    if (status.key === 'removed' && status.label.includes('prod')) {
+      return { env: 'prod', url: service?.envs?.prod?.url || '', note: '该接口已从最新契约移除，但 prod 仍运行旧版本。' };
+    }
+    if (status.key === 'test') return { env: 'test', url: service?.envs?.test?.url || '', note: '' };
+    if (status.key === 'merged') return { env: 'test', url: service?.envs?.test?.url || '', note: '该接口尚未部署到任何环境，示例地址可能返回 404。' };
+    if (status.key === 'removed') return { env: 'test', url: service?.envs?.test?.url || '', note: '该接口已下线，示例地址可能返回 404。' };
+    return { env: 'test', url: service?.envs?.test?.url || service?.envs?.prod?.url || '', note: '' };
+  }
+
+  function apiCurl(endpoint) {
+    const target = apiCurlTarget(endpoint);
+    const base = target.url || 'https://<service>.<project>.test.apps.ai-devops.local';
+    const lines = [`curl -X ${endpoint.method} '${base}${endpoint.path}'`];
+    if (!/无需鉴权/.test(endpoint.auth)) {
+      lines.push(/Service Token/.test(endpoint.auth) ? "-H 'X-Service-Token: <service-token>'" : "-H 'Authorization: Bearer <platform-token>'");
+    }
+    if (endpoint.requestBody?.example) {
+      lines.push(`-H 'Content-Type: ${endpoint.requestBody.contentType || 'application/json'}'`);
+      lines.push(`-d '${JSON.stringify(endpoint.requestBody.example)}'`);
+    }
+    const comment = target.note ? `# ${target.note}\n` : '';
+    return `${comment}${lines.join(' \\\n  ')}`;
+  }
+
+  function apiOpenapiSnippet(endpoint) {
+    const method = endpoint.method.toLowerCase();
+    const security = /无需鉴权/.test(endpoint.auth)
+      ? '      security: []'
+      : /Service Token/.test(endpoint.auth)
+        ? '      security:\n        - serviceToken: []'
+        : '      security:\n        - bearerAuth: []';
+    return `paths:\n  ${endpoint.path}:\n    ${method}:\n      summary: ${endpoint.summary}\n      tags: [${endpoint.tag}]\n${security}\n      responses:\n        '${endpoint.responses[0]?.status || 200}':\n          description: ${endpoint.responses[0]?.desc || 'OK'}`;
+  }
+
+  function apiHeaderBadge(contracts) {
+    const latest = contracts.map((contract) => contract.parsedAt).filter(Boolean).sort().slice(-1)[0] || '—';
+    return `<span class="policy-pill">${icon('refresh', 12)} 自动导入 · 最近解析 ${esc(latest)}</span>`;
+  }
+
+  function apiTabs() {
+    const projectId = state.projectId;
+    const total = projectApiEndpoints(projectId).length;
+    const changes = projectApiChanges(projectId).length;
+    const isChanges = isApiChangesRoute();
+    return `<div class="tabs" role="tablist" aria-label="API 视图">
+      <button class="tab ${!isChanges ? 'active' : ''}" type="button" role="tab" aria-selected="${!isChanges}" data-action="api-tab" data-tab="list">接口列表<span class="tab-count">${total}</span></button>
+      <button class="tab ${isChanges ? 'active' : ''}" type="button" role="tab" aria-selected="${isChanges}" data-action="api-tab" data-tab="changes">变更记录<span class="tab-count">${changes}</span></button>
+    </div>`;
+  }
+
+  function apiFilterBar(services, count) {
+    const apps = projectApplications(state.projectId);
+    const methods = ['all', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    const envOptions = [
+      { id: 'all', label: '全部环境状态' },
+      { id: 'prod', label: 'prod 生效' },
+      { id: 'test', label: 'test 生效' },
+      { id: 'merged', label: '已合并未部署' },
+      { id: 'removed', label: '已下线' }
+    ];
+    return `<div class="api-toolbar">
+      <input id="api-search" class="input" value="${esc(state.apiSearch)}" placeholder="搜索路径、摘要或标签..." data-action="api-search" aria-label="搜索接口">
+      <select class="select" style="width:auto;min-width:130px;" data-action="api-app-filter" aria-label="应用筛选">
+        <option value="all" ${state.apiAppFilter === 'all' ? 'selected' : ''}>全部应用</option>
+        ${apps.map((application) => `<option value="${application.id}" ${state.apiAppFilter === application.id ? 'selected' : ''}>${esc(application.name)}</option>`).join('')}
+      </select>
+      <select class="select" style="width:auto;min-width:140px;" data-action="api-service-filter" aria-label="服务筛选">
+        <option value="all" ${state.apiServiceFilter === 'all' ? 'selected' : ''}>全部服务</option>
+        ${services.map((service) => `<option value="${esc(service.id)}" ${state.apiServiceFilter === service.id ? 'selected' : ''}>${esc(service.id)}</option>`).join('')}
+      </select>
+      <div class="chips">
+        ${methods.map((method) => `<button class="chip ${state.apiMethodFilter === method ? 'active' : ''}" type="button" aria-pressed="${state.apiMethodFilter === method}" data-action="api-method-filter" data-method="${method}">${method === 'all' ? '全部方法' : method}</button>`).join('')}
+      </div>
+      <select class="select" style="width:auto;min-width:150px;" data-action="api-env-filter" aria-label="环境状态筛选">
+        ${envOptions.map((option) => `<option value="${option.id}" ${state.apiEnvFilter === option.id ? 'selected' : ''}>${option.label}</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="api-reset-filters">${icon('refresh', 12)} 重置</button>
+      <span class="api-count">${count} 个接口</span>
+    </div>`;
+  }
+
+  function apiRow(endpoint) {
+    const latest = apiLatestChange(endpoint);
+    const status = apiStatus(endpoint);
+    const changes = apiChangesFor(endpoint.id);
+    const requirementIds = Array.from(new Set([...(endpoint.requirementIds || []), ...changes.map((change) => change.requirementId).filter(Boolean)]));
+    const requirementText = requirementIds.length ? requirementIds.map((id) => `<span class="tag">${esc(id)}</span>`).join(' ') : '<span class="muted">—</span>';
+    return `<tr class="row-click ${status.key === 'removed' ? 'api-row-removed' : ''}" data-action="open-api" data-id="${esc(endpoint.id)}" data-project="${esc(endpoint.projectId)}" tabindex="0">
+      <td><div class="api-path-cell">${apiMethodBadge(endpoint.method)}<span class="api-path">${esc(endpoint.path)}</span></div><div class="api-path-sub">openapi.yaml · L${endpoint.openapiLine}${endpoint.deprecated ? ' · 已废弃' : ''}</div></td>
+      <td><div class="api-summary">${esc(endpoint.summary)}</div><div class="api-row-sub">${esc(endpoint.tag)}</div></td>
+      <td>${apiEnvPill(endpoint)}</td>
+      <td>${latest ? `<div class="api-row-sub">${esc(latest.at.slice(5))} · ${esc(latest.type)}</div><div class="api-row-sub">${latest.mrId ? esc(latest.mrId) : '契约导入'}${latest.breaking ? ' · <span class="api-change-badge breaking">破坏性</span>' : ''}</div>` : '<span class="muted">—</span>'}</td>
+      <td>${requirementText}</td>
+      <td><button class="card-link" type="button" data-action="open-api" data-id="${esc(endpoint.id)}" data-project="${esc(endpoint.projectId)}" aria-label="打开接口 ${esc(endpoint.summary)}">详情 →</button></td>
+    </tr>`;
+  }
+
+  function apiMissingServiceCard(service, application) {
+    return `<section class="card api-service-card api-service-missing">
+      <div class="api-service-head">
+        <span class="icon-tile">${icon('plug', 16)}</span>
+        <div style="min-width:0;">
+          <div class="card-title">${esc(service.name)} <span class="tag">${esc(serviceMeta(service.id)?.stack || service.lang || '')}</span></div>
+          <div class="card-sub">${esc(application.name)} · ${esc(service.repo)} · 契约缺失</div>
+        </div>
+        <div class="api-service-meta">
+          <span class="api-env-pill danger"><span class="dot"></span>契约缺失</span>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="toast" data-msg="演示环境：将打开仓库 ${esc(service.repo)}">${icon('external', 12)} 查看仓库</button>
+        </div>
+      </div>
+      <div class="card-body"><div class="empty-table">未发现 ${esc(service.repo)}/server/openapi.yaml；合并后自动导入。若该服务不提供 REST 接口，请在画像中标记为前端服务。</div></div>
+    </section>`;
+  }
+
+  function apiGroupedTables(endpoints, services) {
+    if (!services.length) return `<section class="card"><div class="card-body">${emptyTable('当前项目还没有 API 服务。')}</div></section>`;
+    const applications = projectApplications(state.projectId);
+    const groups = applications.map((application) => {
+      const rows = services.filter((service) => serviceApplication(service.id)?.id === application.id).map((service) => {
+        const contract = apiContractFor(service.id);
+        const items = endpoints.filter((endpoint) => endpoint.serviceId === service.id);
+        if (!contract) return { service, contract: null, items: [] };
+        return items.length ? { service, contract, items } : null;
+      }).filter(Boolean);
+      return rows.length ? { application, rows } : null;
+    }).filter(Boolean);
+    if (!groups.length) return `<section class="card"><div class="card-body">${emptyTable('没有匹配的接口，请调整筛选条件。')}</div></section>`;
+    return groups.map(({ application, rows }) => `<section class="api-app-group">
+      <div class="api-app-head"><b>${esc(application.name)}</b><span>${rows.length} 个服务</span>${application.description ? `<span class="api-app-desc">${esc(application.description)}</span>` : ''}</div>
+      ${rows.map(({ service, contract, items }) => {
+      if (!contract) return apiMissingServiceCard(service, application);
+      const status = apiServiceStatus(contract.serviceId);
+      const removedCount = items.filter((endpoint) => endpoint.removedRev).length;
+      return `<section class="card api-service-card">
+        <div class="api-service-head">
+          <span class="icon-tile">${icon('plug', 16)}</span>
+          <div style="min-width:0;">
+            <div class="card-title">${esc(contract.serviceId)} <span class="tag">${esc(contract.stack || service?.lang || '')}</span></div>
+            <div class="card-sub">${esc(application.name)} · ${esc(service?.repo || '')} · 契约 rev ${contract.integrationRev}</div>
+          </div>
+          <div class="api-service-meta">
+            <span class="tag">${items.length} 个接口${removedCount ? ` · 含 ${removedCount} 个已下线` : ''}</span>
+            ${status.key !== 'ok' ? `<span class="api-env-pill ${status.tone}"><span class="dot"></span>${esc(status.label)}</span>` : ''}
+            <button class="btn btn-ghost btn-sm" type="button" data-action="toast" data-msg="演示环境：将打开 Gitea 中的 ${esc(contract.openapiPath)}">${icon('external', 12)} openapi.yaml</button>
+          </div>
+        </div>
+        <div class="table-wrap flush"><table>
+          <thead><tr><th>方法与路径</th><th>摘要</th><th>环境状态</th><th>最近变更</th><th>关联需求</th><th></th></tr></thead>
+          <tbody>${items.map((endpoint) => apiRow(endpoint)).join('')}</tbody>
+        </table></div>
+      </section>`;
+      }).join('')}
+    </section>`).join('');
+  }
+
+  function renderApis() {
+    const project = currentProject();
+    const contracts = projectApiContracts(project.id);
+    const coverage = apiProjectCoverage(project.id);
+    const all = projectApiEndpoints(project.id);
+    const query = state.apiSearch.trim().toLowerCase();
+    const filtered = all.filter((endpoint) => {
+      if (state.apiAppFilter !== 'all' && endpoint.appId !== state.apiAppFilter) return false;
+      if (state.apiServiceFilter !== 'all' && endpoint.serviceId !== state.apiServiceFilter) return false;
+      if (state.apiMethodFilter !== 'all' && endpoint.method !== state.apiMethodFilter) return false;
+      if (state.apiEnvFilter !== 'all' && apiStatus(endpoint).key !== state.apiEnvFilter) return false;
+      if (query && !`${endpoint.method} ${endpoint.path} ${endpoint.summary} ${endpoint.tag}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+    const changes = projectApiChanges(project.id);
+    const iterationChanges = changes.filter((change) => change.iterationId === state.iterationId);
+    const breaking = iterationChanges.filter((change) => change.breaking).length;
+    const warnings = contracts.filter((contract) => contract.status !== 'ok');
+    const missing = Math.max(0, coverage.expected - coverage.covered);
+    const coverageMeta = !coverage.expected ? '项目内还没有 API 服务' : missing ? `${missing} 个 API 服务契约缺失` : coverage.frontend.length ? `${coverage.frontend.length} 个前端服务不适用` : '全部 API 服务已接入';
+    const tabs = apiTabs();
+    const head = pageHead('API 目录', `项目：${esc(project.name)} · 契约来自各服务仓库 server/openapi.yaml · 只读`, apiHeaderBadge(contracts));
+    const warningAlerts = warnings.map((contract) => `<div class="api-contract-alert">
+      <span class="api-contract-alert-icon">${icon('alert', 14)}</span>
+      <div><b>${esc(contract.serviceId)} 契约异常</b><span>${esc(contract.note)}</span></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="toast" data-msg="演示环境：将打开 Gitea 中的 ${esc(contract.openapiPath)}">查看契约文件 ${icon('external', 12)}</button>
+    </div>`).join('');
+    if (isApiChangesRoute()) return `${head}${tabs}${warningAlerts}${renderApiChangeList()}`;
+    return `${head}${tabs}
+      <div class="kpi-grid">
+        ${kpi('有效接口', String(coverage.totalEndpoints), `当前契约 · ${all.filter((item) => item.removedRev).length} 个已下线历史`, { icon: 'plug', hero: true })}
+        ${kpi('服务覆盖', `${coverage.covered}/${coverage.expected}`, coverageMeta, { icon: 'server' })}
+        ${kpi('本迭代变更', String(iterationChanges.length), `${esc(currentIteration().name)} · 新增 / 修改 / 删除`, { icon: 'refresh' })}
+        ${kpi('破坏性变更', String(breaking), breaking ? '<span class="pill danger">需评审</span>' : '无破坏性变更', { icon: 'alert' })}
+      </div>
+      ${warningAlerts}
+      ${apiFilterBar(coverage.services, filtered.length)}
+      ${apiGroupedTables(filtered, coverage.services)}
+    `;
+  }
+
+  function renderApiChangeList() {
+    const project = currentProject();
+    const contracts = projectApiContracts(project.id);
+    const iterations = projectIterations(project.id);
+    const all = projectApiChanges(project.id);
+    const query = state.apiChangeSearch.trim().toLowerCase();
+    const rows = all.filter((change) => {
+      if (state.apiChangeAppFilter !== 'all' && change.appId !== state.apiChangeAppFilter) return false;
+      if (state.apiChangeServiceFilter !== 'all' && change.serviceId !== state.apiChangeServiceFilter) return false;
+      if (state.apiChangeTypeFilter !== 'all' && change.type !== state.apiChangeTypeFilter) return false;
+      if (state.apiChangeIterationFilter !== 'all' && change.iterationId !== state.apiChangeIterationFilter) return false;
+      if (state.apiChangeBreakingOnly && !change.breaking) return false;
+      if (query && !`${change.method} ${change.path} ${change.summary} ${change.mrId || ''}`.toLowerCase().includes(query)) return false;
+      return true;
+    }).sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+    const apps = projectApplications(project.id);
+    return `<div class="api-toolbar">
+      <input id="api-change-search" class="input" value="${esc(state.apiChangeSearch)}" placeholder="搜索路径、摘要或 MR..." data-action="api-change-search" aria-label="搜索契约变更">
+      <select class="select" style="width:auto;min-width:130px;" data-action="api-change-app-filter" aria-label="应用筛选">
+        <option value="all" ${state.apiChangeAppFilter === 'all' ? 'selected' : ''}>全部应用</option>
+        ${apps.map((application) => `<option value="${application.id}" ${state.apiChangeAppFilter === application.id ? 'selected' : ''}>${esc(application.name)}</option>`).join('')}
+      </select>
+      <select class="select" style="width:auto;min-width:140px;" data-action="api-change-service-filter" aria-label="服务筛选">
+        <option value="all" ${state.apiChangeServiceFilter === 'all' ? 'selected' : ''}>全部服务</option>
+        ${contracts.map((contract) => `<option value="${esc(contract.serviceId)}" ${state.apiChangeServiceFilter === contract.serviceId ? 'selected' : ''}>${esc(contract.serviceId)}</option>`).join('')}
+      </select>
+      <div class="chips">
+        ${['all', '新增', '修改', '删除'].map((type) => `<button class="chip ${state.apiChangeTypeFilter === type ? 'active' : ''}" type="button" aria-pressed="${state.apiChangeTypeFilter === type}" data-action="api-change-type-filter" data-type="${type}">${type === 'all' ? '全部类型' : type}</button>`).join('')}
+        <button class="chip ${state.apiChangeBreakingOnly ? 'active' : ''}" type="button" aria-pressed="${state.apiChangeBreakingOnly}" data-action="api-breaking-filter">仅破坏性</button>
+      </div>
+      <select class="select" style="width:auto;min-width:150px;" data-action="api-change-iteration-filter" aria-label="迭代筛选">
+        <option value="all" ${state.apiChangeIterationFilter === 'all' ? 'selected' : ''}>全部迭代</option>
+        ${iterations.map((iteration) => `<option value="${iteration.id}" ${state.apiChangeIterationFilter === iteration.id ? 'selected' : ''}>${esc(iteration.name)}</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="api-change-reset-filters">${icon('refresh', 12)} 重置</button>
+      <span class="api-count">${rows.length} 条变更</span>
+    </div>
+    <section class="card">
+      <div class="card-body" style="padding-bottom:12px;">
+        <div class="table-wrap flush"><table>
+          <thead><tr><th>时间</th><th>变更</th><th>类型</th><th>破坏性</th><th>应用 / 服务</th><th>MR</th><th>关联需求</th><th></th></tr></thead>
+          <tbody>
+            ${rows.length ? rows.map((change) => {
+              const contract = apiContractFor(change.serviceId);
+              const application = APPLICATIONS.find((item) => item.id === change.appId);
+              const requirement = change.requirementId ? requirementById(change.requirementId) : null;
+              const iteration = change.iterationId ? iterationById(change.iterationId) : null;
+              return `<tr class="row-click" data-action="open-api" data-id="${esc(change.apiId)}" data-project="${esc(change.projectId)}" tabindex="0">
+                <td class="nowrap">${esc(change.at.slice(5))}<div class="api-row-sub">rev ${change.rev}</div></td>
+                <td><div class="api-path-cell">${apiMethodBadge(change.method)}<span class="api-path">${esc(change.path)}</span></div><div class="api-row-sub">${esc(change.summary)}</div></td>
+                <td>${apiChangeTypePill(change.type)}</td>
+                <td>${change.breaking ? '<span class="pill danger">破坏性</span>' : '<span class="muted">兼容</span>'}</td>
+                <td>${esc(application?.name || '—')}<div class="api-row-sub">${esc(change.serviceId)}${iteration ? ` · ${esc(iteration.name)}` : ' · 未关联迭代'}</div></td>
+                <td>${change.mrId ? `<button class="card-link" type="button" data-action="open-mr-page" data-repo="${esc(contract?.repoId || '')}" data-id="${esc(change.mrId)}">${esc(change.mrId)} →</button>` : '<span class="muted">契约导入</span>'}</td>
+                <td>${requirement ? `<button class="api-rel-chip" type="button" data-action="open-req" data-id="${esc(requirement.id)}">${esc(requirement.id)} · ${esc(requirement.title)}</button>` : '<span class="muted">—</span>'}</td>
+                <td><button class="card-link" type="button" data-action="open-api" data-id="${esc(change.apiId)}" data-project="${esc(change.projectId)}" aria-label="查看接口 ${esc(change.path)}">查看接口 →</button></td>
+              </tr>`;
+            }).join('') : `<tr><td colspan="8">${emptyTable('没有匹配的契约变更，请调整筛选条件。')}</td></tr>`}
+          </tbody>
+        </table></div>
+      </div>
+    </section>`;
+  }
+
+  function apiJsonBlock(title, value, iconName = 'code') {
+    return `<div class="schema-block" style="margin-top:10px;"><div class="schema-block-head">${icon(iconName, 13)} ${esc(title)}</div><pre>${esc(JSON.stringify(value, null, 2))}</pre></div>`;
+  }
+
+  function apiParamsCard(endpoint) {
+    if (!endpoint.params.length) return card('参数', '路径 / 查询 / 请求头', '<div class="empty-table">该接口没有路径或查询参数。</div>');
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">参数</div><div class="card-sub">路径 / 查询 / 请求头</div></div></div>
+      <div class="card-body"><div class="table-wrap flush"><table>
+        <thead><tr><th>位置</th><th>名称</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+        <tbody>${endpoint.params.map((param) => `<tr><td>${esc(param.in)}</td><td class="api-code">${esc(param.name)}</td><td>${esc(param.type)}</td><td>${param.required ? '<span class="pill warning">必填</span>' : '<span class="muted">可选</span>'}</td><td>${esc(param.desc)}</td></tr>`).join('')}</tbody>
+      </table></div></div>
+    </section>`;
+  }
+
+  function apiBodyCard(endpoint) {
+    if (!endpoint.requestBody) return card('请求体', '无请求体', '<div class="empty-table">该接口没有请求体。</div>');
+    const body = endpoint.requestBody;
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">请求体</div><div class="card-sub">${esc(body.contentType || 'application/json')} · ${body.required ? '必填' : '可选'}</div></div></div>
+      <div class="card-body">${apiJsonBlock('JSON Schema', body.schema)}${body.example ? apiJsonBlock('示例', body.example, 'terminal') : ''}</div>
+    </section>`;
+  }
+
+  function apiResponsesCard(endpoint) {
+    const responses = endpoint.responses.length ? endpoint.responses : [{ status: 200, desc: 'OK' }];
+    const first = responses[0];
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">响应</div><div class="card-sub">状态码、Schema 与示例</div></div></div>
+      <div class="card-body">
+        <div class="table-wrap flush"><table>
+          <thead><tr><th>状态码</th><th>说明</th></tr></thead>
+          <tbody>${responses.map((response) => `<tr><td><span class="api-code">${response.status}</span></td><td>${esc(response.desc || '')}</td></tr>`).join('')}</tbody>
+        </table></div>
+        ${first.schema ? apiJsonBlock('响应 Schema', first.schema) : ''}
+        ${first.example ? apiJsonBlock('响应示例', first.example, 'terminal') : ''}
+      </div>
+    </section>`;
+  }
+
+  function apiErrorsCard(endpoint) {
+    if (!endpoint.errors.length) return card('错误码', '统一错误模型', '<div class="empty-table">该接口没有声明额外错误码。</div>');
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">错误码</div><div class="card-sub">统一错误模型 · code / message / traceId</div></div></div>
+      <div class="card-body"><div class="table-wrap flush"><table>
+        <thead><tr><th>状态码</th><th>错误码</th><th>说明</th></tr></thead>
+        <tbody>${endpoint.errors.map((error) => `<tr><td><span class="api-code">${error.status}</span></td><td><span class="api-code">${esc(error.code)}</span></td><td>${esc(error.desc)}</td></tr>`).join('')}</tbody>
+      </table></div></div>
+    </section>`;
+  }
+
+  function apiRelationsCard(endpoint) {
+    const changes = apiChangesFor(endpoint.id);
+    const requirementIds = Array.from(new Set([...(endpoint.requirementIds || []), ...changes.map((change) => change.requirementId).filter(Boolean)]));
+    const mrIds = Array.from(new Set([...(endpoint.mrIds || []), ...changes.map((change) => change.mrId).filter(Boolean)]));
+    const taskIds = Array.from(new Set([...(endpoint.taskIds || []), ...changes.map((change) => change.taskId).filter(Boolean)]));
+    const contract = apiContractFor(endpoint.serviceId);
+    const iterationId = changes[0]?.iterationId || state.iterationId;
+    const iteration = iterationById(iterationId);
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">关联交付</div><div class="card-sub">需求、MR、Agent 任务与迭代</div></div></div>
+      <div class="card-body api-rel-groups">
+        <div class="api-rel-group"><div class="meta-label">需求</div><div class="api-rel-list">${requirementIds.length ? requirementIds.map((id) => {
+          const requirement = requirementById(id);
+          return `<button class="api-rel-chip" type="button" data-action="open-req" data-id="${esc(id)}">${esc(id)}${requirement ? ` · ${esc(requirement.title)}` : ''}</button>`;
+        }).join('') : '<span class="muted">—</span>'}</div></div>
+        <div class="api-rel-group"><div class="meta-label">合并请求</div><div class="api-rel-list">${mrIds.length ? mrIds.map((id) => {
+          const mr = MRS.find((item) => item.id === id);
+          return mr ? `<button class="api-rel-chip" type="button" data-action="open-mr-page" data-repo="${esc(mr.repoId)}" data-id="${esc(id)}">${esc(id)} · ${esc(mr.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
+        }).join('') : '<span class="muted">—</span>'}</div></div>
+        <div class="api-rel-group"><div class="meta-label">Agent 任务</div><div class="api-rel-list">${taskIds.length ? taskIds.map((id) => {
+          const task = taskById(id);
+          return task ? `<button class="api-rel-chip" type="button" data-action="open-task-page" data-id="${esc(id)}">${esc(id)} · ${esc(task.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
+        }).join('') : '<span class="muted">—</span>'}</div></div>
+        <div class="api-rel-group"><div class="meta-label">迭代</div><div class="api-rel-value">${iteration ? esc(iteration.name) : '—'}${contract ? ` · 契约 rev ${contract.integrationRev}` : ''}</div></div>
+      </div>
+    </section>`;
+  }
+
+  function apiChangeHistoryCard(endpoint) {
+    const changes = apiChangesFor(endpoint.id);
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">变更历史</div><div class="card-sub">接口级契约快照差异 · 只读</div></div><div class="card-actions"><span class="tag">${changes.length} 次变更</span></div></div>
+      <div class="card-body">${changes.length ? `<div class="timeline api-change-timeline">${changes.map((change) => `<div class="timeline-item ${change.breaking ? 'failed' : 'done'}">
+        <span class="timeline-dot"></span>
+        <div class="timeline-content">
+          <b>${apiChangeTypePill(change.type)} ${esc(change.summary)} ${apiChangeBreakingTag(change)}</b>
+          <small>${esc(change.at)} · rev ${change.rev} · ${change.mrId ? `MR ${esc(change.mrId)}` : '契约导入'} · ${change.requirementId ? esc(change.requirementId) : '无关联需求'}</small>
+          ${(change.details || []).map((detail) => `<div class="api-diff-row"><span class="api-diff-label">${esc(detail.label)}</span><code>${esc(detail.before)}</code><span class="api-diff-arrow">→</span><code>${esc(detail.after)}</code>${detail.breaking ? '<span class="api-change-badge breaking">破坏性</span>' : ''}</div>`).join('')}
+        </div>
+      </div>`).join('')}</div>` : '<div class="empty-table">该接口还没有契约变更记录。</div>'}</div>
+    </section>`;
+  }
+
+  function apiEnvRow(env, contract, endpoint) {
+    const rev = env === 'test' ? contract.testRev : contract.prodRev;
+    const commit = env === 'test' ? contract.testCommit : contract.prodCommit;
+    const deployedAt = env === 'test' ? contract.testDeployedAt : contract.prodDeployedAt;
+    if (!rev) return `<tr><td><span class="tag">${env}</span></td><td colspan="3"><span class="muted">未部署</span></td></tr>`;
+    const contains = endpoint.sinceRev <= rev && (!endpoint.removedRev || endpoint.removedRev > rev);
+    return `<tr>
+      <td><span class="tag">${env}</span></td>
+      <td><span class="api-code">rev ${rev} · ${esc(commit || '—')}</span></td>
+      <td>${esc(deployedAt || '—')}</td>
+      <td>${contains ? '<span class="api-env-pill success"><span class="dot"></span>包含该接口</span>' : '<span class="api-env-pill neutral"><span class="dot"></span>不包含</span>'}</td>
+    </tr>`;
+  }
+
+  function apiEnvCard(endpoint, contract) {
+    return `<section class="card">
+      <div class="card-head"><div><div class="card-title">环境生效状态</div><div class="card-sub">基于各环境实际运行 commit 的契约快照</div></div><div class="card-actions">${apiEnvPill(endpoint)}</div></div>
+      <div class="card-body">
+        <div class="table-wrap flush"><table>
+          <thead><tr><th>环境</th><th>实际运行版本</th><th>部署时间</th><th>接口状态</th></tr></thead>
+          <tbody>${apiEnvRow('test', contract, endpoint)}${apiEnvRow('prod', contract, endpoint)}</tbody>
+        </table></div>
+        <div class="api-env-note">集成分支最新快照 rev ${contract.integrationRev} · ${esc(contract.integrationCommit)} · 最近解析 ${esc(contract.parsedAt)}${contract.status === 'warning' ? ' · 契约异常，沿用上一有效快照' : ''}</div>
+      </div>
+    </section>`;
+  }
+
+  function renderApiDetail(apiId, projectId = null) {
+    const endpoint = apiById(apiId);
+    if (!endpoint || (projectId && endpoint.projectId !== projectId)) {
+      return `<div class="api-detail"><button class="task-back" type="button" data-action="back-api-list">← 返回 API 目录</button><div class="empty"><div class="empty-icon">${icon('plug', 30)}</div><h2>接口不存在</h2><p>该接口可能已被移除或链接已失效。</p><button class="btn btn-primary" type="button" data-action="back-api-list">返回 API 目录</button></div></div>`;
+    }
+    const contract = apiContractFor(endpoint.serviceId);
+    const service = appById(endpoint.serviceId);
+    const application = APPLICATIONS.find((item) => item.id === endpoint.appId);
+    const status = apiStatus(endpoint);
+    const curlTarget = apiCurlTarget(endpoint);
+    const removedNote = status.key === 'removed'
+      ? (status.label.includes('prod') ? `该接口已从集成分支契约移除，但 prod 当前仍运行 rev ${contract.prodRev}，可继续调用直到下次发布。` : '该接口已从所有环境的契约中移除，历史详情与变更记录保留。')
+      : '';
+    const warningNote = contract?.status === 'warning' ? contract.note : '';
+    return `<div class="api-detail">
+      <button class="task-back" type="button" data-action="back-api-list">← 返回 API 目录</button>
+      <div class="api-detail-head">
+        <div class="api-detail-title">
+          ${apiMethodBadge(endpoint.method)}<span class="api-detail-path">${esc(endpoint.path)}</span>
+          ${apiEnvPill(endpoint)}
+          <span class="tag">${esc(endpoint.tag)}</span>
+          ${endpoint.deprecated ? '<span class="api-change-badge deprecated">已废弃</span>' : ''}
+        </div>
+        <div class="api-detail-summary">${esc(endpoint.summary)}</div>
+        <p class="api-detail-desc">${esc(endpoint.description)}</p>
+        <div class="api-detail-meta">
+          <span>${icon('layers', 12)} ${esc(application?.name || '—')} / ${esc(endpoint.serviceId)}</span>
+          <span>${icon('git', 12)} ${esc(service?.repo || contract?.repoId || '—')} · ${esc(contract?.openapiPath || 'server/openapi.yaml')}:${endpoint.openapiLine}</span>
+          <span>${icon('shield', 12)} ${esc(endpoint.auth)}</span>
+          <span>${icon('clock', 12)} 快照 rev ${contract?.integrationRev ?? '—'} · 最近解析 ${esc(contract?.parsedAt || '—')}</span>
+        </div>
+        <div class="api-detail-actions">
+          <button class="btn btn-outline" type="button" data-action="copy-api-curl" data-id="${esc(endpoint.id)}">${icon('terminal', 14)} 复制 curl</button>
+          <button class="btn btn-outline" type="button" data-action="api-download-openapi" data-id="${esc(endpoint.id)}">${icon('file', 14)} 下载 OpenAPI</button>
+          <button class="btn btn-ghost" type="button" data-action="api-open-source" data-id="${esc(endpoint.id)}">${icon('external', 14)} 在 Gitea 查看</button>
+        </div>
+      </div>
+      ${removedNote ? `<div class="api-contract-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>接口已下线</b><span>${esc(removedNote)}</span></div></div>` : ''}
+      ${warningNote ? `<div class="api-contract-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>${esc(endpoint.serviceId)} 契约异常</b><span>${esc(warningNote)}</span></div></div>` : ''}
+      ${apiEnvCard(endpoint, contract || { integrationRev: '—', integrationCommit: '—', parsedAt: '—', testRev: 0, prodRev: 0 })}
+      <div class="api-detail-grid">
+        ${apiParamsCard(endpoint)}
+        ${apiBodyCard(endpoint)}
+      </div>
+      ${apiResponsesCard(endpoint)}
+      <div class="api-detail-grid">
+        ${apiErrorsCard(endpoint)}
+        ${apiRelationsCard(endpoint)}
+      </div>
+      ${apiChangeHistoryCard(endpoint)}
+      <section class="card">
+        <div class="card-head"><div><div class="card-title">调用与原文</div><div class="card-sub">curl 仅用于演示 · OpenAPI 原文来自集成分支快照</div></div></div>
+        <div class="card-body">
+          <div class="schema-block"><div class="schema-block-head">${icon('terminal', 13)} curl 示例</div><pre>${esc(apiCurl(endpoint))}</pre></div>
+          <div class="api-env-note">示例环境：${esc(curlTarget.env)}${curlTarget.note ? ` · ${esc(curlTarget.note)}` : ''}</div>
+          <div class="schema-block" style="margin-top:10px;"><div class="schema-block-head">${icon('file', 13)} openapi.yaml 片段</div><pre>${esc(apiOpenapiSnippet(endpoint))}</pre></div>
+        </div>
+      </section>
+    </div>`;
+  }
+
+  function copyApiCurl(id) {
+    const endpoint = apiById(id);
+    if (!endpoint) return;
+    const text = apiCurl(endpoint);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast('curl 示例已复制，请替换为平台虚拟账号令牌。', 'success')).catch(() => toast(text, 'info', 'curl 示例'));
+    else toast(text, 'info', 'curl 示例');
+  }
+
   /* ---------------- pages: capabilities ---------------- */
   function renderCapabilities() {
     const caps = CAPABILITIES.filter((cap) => {
@@ -6938,6 +8070,17 @@ func Next(state State, picked bool) State {
         if (action === 'req-tab') { state.reqTab = target.dataset.tab; if (taskIdFromRoute()) { navigate('#/requirements'); return; } renderMain(); return; }
         if (action === 'agent-tab') { state.agentTab = target.dataset.tab; renderMain(); return; }
         if (action === 'obs-tab') { state.obsTab = target.dataset.tab; navigate(target.dataset.tab === 'traces' ? '#/observability/traces' : '#/observability'); return; }
+        if (action === 'api-tab') { state.apiTab = target.dataset.tab; navigate(target.dataset.tab === 'changes' ? '#/apis/changes' : '#/apis'); return; }
+        if (action === 'open-api') { state.apiTab = isApiChangesRoute() ? 'changes' : 'list'; const projectId = target.dataset.project || apiById(id)?.projectId || state.projectId; navigate(`#/projects/${encodeURIComponent(projectId)}/apis/${encodeURIComponent(id)}`); return; }
+        if (action === 'back-api-list') { navigate(state.apiTab === 'changes' ? '#/apis/changes' : '#/apis'); return; }
+        if (action === 'api-method-filter') { state.apiMethodFilter = target.dataset.method; renderMain(); return; }
+        if (action === 'api-change-type-filter') { state.apiChangeTypeFilter = target.dataset.type; renderMain(); return; }
+        if (action === 'api-breaking-filter') { state.apiChangeBreakingOnly = !state.apiChangeBreakingOnly; renderMain(); return; }
+        if (action === 'api-reset-filters') { resetApiFilters(); renderMain(); return; }
+        if (action === 'api-change-reset-filters') { state.apiChangeSearch = ''; state.apiChangeAppFilter = 'all'; state.apiChangeServiceFilter = 'all'; state.apiChangeTypeFilter = 'all'; state.apiChangeIterationFilter = 'all'; state.apiChangeBreakingOnly = false; renderMain(); return; }
+        if (action === 'copy-api-curl') { copyApiCurl(id); return; }
+        if (action === 'api-download-openapi') { toast('演示环境：已生成规范化 OpenAPI 包（单服务），写入审计。', 'success', '导出 OpenAPI'); return; }
+        if (action === 'api-open-source') { toast('演示环境：将打开 Gitea 中的 server/openapi.yaml，并定位到对应行。', 'info', '查看契约文件'); return; }
         if (action === 'task-tab') {
           const taskId = target.dataset.id || taskIdFromRoute();
           if (!taskId) return;
@@ -7042,6 +8185,7 @@ func Next(state State, picked bool) State {
               resetRequirementFilters();
               resetDefectFilters();
               resetKnowledgeFilters();
+              resetApiFilters();
               state.pipelineRunFilter = 'all';
               state.membersPage = 1;
               state.docContext = null;
@@ -7103,6 +8247,12 @@ func Next(state State, picked bool) State {
       if (action === 'trace-project') { state.traceProject = target.value; renderMain(); return; }
       if (action === 'trace-agent') { state.traceAgent = target.value; renderMain(); return; }
       if (action === 'trace-status') { state.traceStatus = target.value; renderMain(); return; }
+      if (action === 'api-app-filter') { state.apiAppFilter = target.value; renderMain(); return; }
+      if (action === 'api-service-filter') { state.apiServiceFilter = target.value; renderMain(); return; }
+      if (action === 'api-env-filter') { state.apiEnvFilter = target.value; renderMain(); return; }
+      if (action === 'api-change-app-filter') { state.apiChangeAppFilter = target.value; renderMain(); return; }
+      if (action === 'api-change-service-filter') { state.apiChangeServiceFilter = target.value; renderMain(); return; }
+      if (action === 'api-change-iteration-filter') { state.apiChangeIterationFilter = target.value; renderMain(); return; }
       if (action === 'prod-release-select') { openProdRunForm(id, target.value); return; }
       if (action === 'iteration-switch') { state.iterationId = target.value; resetRequirementFilters(); resetDefectFilters(); renderMain(); return; }
       if (action === 'req-status-filter') { state.reqStatusFilter = target.value; state.reqPage = 1; renderMain(); return; }
@@ -7167,6 +8317,8 @@ func Next(state State, picked bool) State {
       }
       if (id === 'cap-search') { state.capSearch = event.target.value; rerenderPreserve('cap-search'); return; }
       if (id === 'trace-search') { state.traceSearch = event.target.value; rerenderPreserve('trace-search'); return; }
+      if (id === 'api-search') { state.apiSearch = event.target.value; rerenderPreserve('api-search'); return; }
+      if (id === 'api-change-search') { state.apiChangeSearch = event.target.value; rerenderPreserve('api-change-search'); return; }
       if (id === 'audit-search') { state.auditSearch = event.target.value; rerenderPreserve('audit-search'); return; }
     });
 
@@ -7233,6 +8385,19 @@ func Next(state State, picked bool) State {
           else index = tabs.length - 1;
           const next = tabs[index];
           if (next) { switchMrTab(next.dataset.tab); next.focus(); }
+          return;
+        }
+        const apiTab = event.target.closest?.('.tabs [data-action="api-tab"]');
+        if (apiTab) {
+          event.preventDefault();
+          const tabs = $$('.tabs [data-action="api-tab"]');
+          let index = tabs.indexOf(apiTab);
+          if (event.key === 'ArrowRight') index = (index + 1) % tabs.length;
+          else if (event.key === 'ArrowLeft') index = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === 'Home') index = 0;
+          else index = tabs.length - 1;
+          const next = tabs[index];
+          if (next) next.click();
           return;
         }
       }
@@ -7345,6 +8510,7 @@ func Next(state State, picked bool) State {
     resetRequirementFilters();
     resetDefectFilters();
     resetKnowledgeFilters();
+    resetApiFilters();
     state.pipelineRunFilter = 'all';
     state.membersPage = 1;
     closeOverlay();
@@ -7363,6 +8529,7 @@ func Next(state State, picked bool) State {
     resetRequirementFilters();
     resetDefectFilters();
     resetKnowledgeFilters();
+    resetApiFilters();
     state.membersPage = 1;
     navigate('#/requirements');
   }
@@ -7414,6 +8581,9 @@ func Next(state State, picked bool) State {
     });
     purge(DOCS, (item) => item.projectId === projectId);
     purge(MRS, (item) => item.projectId === projectId);
+    purge(API_ENDPOINTS, (item) => item.projectId === projectId);
+    purge(API_CHANGES, (item) => item.projectId === projectId);
+    purge(API_SERVICE_CONTRACTS, (item) => item.projectId === projectId);
     purge(QUOTAS, (item) => item.projectId === projectId);
     USERS.forEach((user) => removeUserFromProjectList(user, project.name));
   }
@@ -7432,6 +8602,7 @@ func Next(state State, picked bool) State {
       resetRequirementFilters();
       resetDefectFilters();
       resetKnowledgeFilters();
+      resetApiFilters();
       state.membersPage = 1;
     }
     closeOverlay();
@@ -8125,6 +9296,7 @@ func Next(state State, picked bool) State {
     resetRequirementFilters();
     resetDefectFilters();
     resetKnowledgeFilters();
+    resetApiFilters();
     state.pipelineRunFilter = 'all';
     state.membersPage = 1;
     closeOverlay();
