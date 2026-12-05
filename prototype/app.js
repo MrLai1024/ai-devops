@@ -361,10 +361,51 @@
   function avatar(name, color = '#175cd3', small = false) {
     return `<span class="${small ? 'avatar-sm' : 'avatar'}" style="background:${color};color:#fff">${esc(name.slice(0, 1))}</span>`;
   }
-  function pageHead(title, sub, actions = '') {
-    return `<div class="page-head">
-      <div><div class="page-title-row"><h1 class="page-title">${esc(title)}</h1></div><p class="page-sub">${sub}</p></div>
-      <div class="page-actions">${actions}</div>
+  function listToolbar(meta = '', actions = '') {
+    if (!meta && !actions) return '';
+    return `<div class="list-toolbar">${meta ? `<div class="list-toolbar-meta">${meta}</div>` : ''}${actions ? `<div class="list-toolbar-actions">${actions}</div>` : ''}</div>`;
+  }
+
+  function tabsWithActions(tabsHtml, actions = '') {
+    return `<div class="tabs-with-actions">${tabsHtml}${actions ? `<div class="tabs-actions">${actions}</div>` : ''}</div>`;
+  }
+
+  function detailHead(title, sub, actions = '') {
+    return `<div class="detail-head">
+      <div><div class="detail-title-row"><h1 class="detail-title">${esc(title)}</h1></div>${sub ? `<p class="detail-sub">${sub}</p>` : ''}</div>
+      ${actions ? `<div class="page-actions">${actions}</div>` : ''}
+    </div>`;
+  }
+
+  function detailSummary(items) {
+    return `<div class="detail-summary">${items.map((item) => `<div class="detail-summary-item">
+      <div class="detail-summary-label">${esc(item.label)}</div>
+      <div class="detail-summary-value">${item.value}</div>
+      ${item.meta ? `<small>${item.meta}</small>` : ''}
+    </div>`).join('')}</div>`;
+  }
+
+  function detailWorkspace(main, rail) {
+    return `<div class="detail-workspace"><div class="detail-main">${main}</div><div class="detail-rail">${rail}</div></div>`;
+  }
+
+  function detailCard(title, sub, body, actions = '') {
+    return `<section class="card detail-card">
+      <div class="card-head"><div><div class="card-title">${esc(title)}</div>${sub ? `<div class="card-sub">${sub}</div>` : ''}</div>${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>
+      <div class="card-body">${body}</div>
+    </section>`;
+  }
+
+  function detailEmpty(message) {
+    return `<div class="detail-empty">${esc(message)}</div>`;
+  }
+
+  function detailCodeBlock(id, title, value, collapsible = true) {
+    const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    return `<div class="detail-code-block">
+      <div class="schema-block-head">${icon('code', 13)} ${esc(title)}</div>
+      <pre class="detail-code-pre" id="${esc(id)}">${esc(text)}</pre>
+      ${collapsible ? `<button class="detail-code-toggle" type="button" data-action="toggle-detail-code" data-target="${esc(id)}" aria-expanded="false">展开完整内容 →</button>` : ''}
     </div>`;
   }
   function kpi(label, value, meta = '', opts = {}) {
@@ -1784,6 +1825,229 @@ func Next(state State, picked bool) State {
     }
   ];
 
+  /* ---------------- static data: test case catalog ---------------- */
+  const TEST_ACCEPTANCE = {
+    'RQ-101': [
+      { id: 'AC-101-1', text: '超时 5 分钟内触发告警', order: 1 },
+      { id: 'AC-101-2', text: '支持站内通知与邮件', order: 2 },
+      { id: 'AC-101-3', text: '可在履约看板查看', order: 3 }
+    ],
+    'RQ-102': [
+      { id: 'AC-102-1', text: '分派准确率 ≥90%', order: 1 },
+      { id: 'AC-102-2', text: '支持人工改派', order: 2 },
+      { id: 'AC-102-3', text: '分派记录可追溯', order: 3 }
+    ],
+    'RQ-103': [
+      { id: 'AC-103-1', text: '390px 宽度下核心页面可用', order: 1 },
+      { id: 'AC-103-2', text: '核心指标完整展示', order: 2 },
+      { id: 'AC-103-3', text: '首屏加载 ≤2 秒', order: 3 }
+    ],
+    'RQ-111': [
+      { id: 'AC-111-1', text: '履约节点可增删', order: 1 },
+      { id: 'AC-111-2', text: '配置变更即时生效', order: 2 },
+      { id: 'AC-111-3', text: '历史订单不受影响', order: 3 }
+    ]
+  };
+
+  function splitAcceptanceText(text) {
+    return String(text || '')
+      .split(/[；;\n]+/)
+      .map((item) => item.trim().replace(/[。.]$/, ''))
+      .filter(Boolean);
+  }
+
+  function acceptanceCriteriaFor(req) {
+    if (!req) return [];
+    if (Array.isArray(req.acceptanceCriteria)) return req.acceptanceCriteria;
+    const configured = TEST_ACCEPTANCE[req.id];
+    if (configured) return configured.map((item) => ({ ...item }));
+    return splitAcceptanceText(req.acceptance).map((text, index) => ({
+      id: `AC-${String(req.id).replace(/^RQ-/, '')}-${index + 1}`,
+      text,
+      order: index + 1
+    }));
+  }
+
+  REQUIREMENTS.forEach((req) => {
+    req.acceptanceCriteria = acceptanceCriteriaFor(req);
+  });
+
+  function deriveTestCaseKey(plan, spec, index) {
+    const req = plan.requirementId || 'UNLINKED';
+    const ac = (spec.acIds || [])[0] || 'NO-AC';
+    const slug = String(spec.title || `case-${index + 1}`)
+      .trim()
+      .replace(/[^\w一-龥]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `case-${index + 1}`;
+    return `${req}::${spec.type || 'E2E'}::${slug}::${ac}`;
+  }
+
+  function makeTestCases(plan, specs) {
+    const prefix = plan.requirementId ? plan.requirementId.replace(/^RQ-/, '') : 'UNLINK';
+    return specs.map((spec, index) => {
+      const type = spec.type || 'E2E';
+      const keyDerived = spec.keyDerived === true || !spec.key;
+      const caseKey = keyDerived ? deriveTestCaseKey(plan, spec, index) : spec.key;
+      const result = {
+        status: spec.status || '通过',
+        duration: spec.duration || (type === '单元' ? '18ms' : type === '集成' ? '0.6s' : '1.4s'),
+        environment: spec.environment || (type === 'E2E' ? 'preview' : 'sandbox'),
+        at: spec.at || plan.generatedAt,
+        error: spec.error || '',
+        evidence: spec.evidence || []
+      };
+      if (result.status === '未执行') {
+        result.duration = '—';
+        result.environment = '—';
+        result.at = '—';
+      }
+      return {
+        id: `TC-${prefix}-${plan.version}-${String(index + 1).padStart(2, '0')}`,
+        projectId: plan.projectId,
+        iterationId: plan.iterationId,
+        planId: plan.id,
+        requirementId: plan.requirementId,
+        caseKey,
+        keyDerived,
+        title: spec.title,
+        type,
+        priority: spec.priority || 'P1',
+        acIds: spec.acIds || [],
+        precondition: spec.precondition || '已登录平台虚拟账号，目标环境可访问。',
+        steps: spec.steps || (type === '单元' ? [] : [`准备 ${plan.label || plan.requirementId || '预览'} 环境`, `执行场景：${spec.title}`, '检查页面、接口与断言结果']),
+        expected: spec.expected || '结果与验收条目一致，无错误。',
+        codeRef: spec.codeRef || `${plan.testBase || 'e2e/scenario.spec.ts'}:${24 + index * 7}`,
+        serviceId: spec.serviceId || (plan.requirementId === 'RQ-103' || !plan.requirementId ? 'order-web' : 'order-api'),
+        sourceTaskId: spec.sourceTaskId || plan.sourceTaskId || null,
+        mrId: spec.mrId || plan.mrId || null,
+        pipelineRunId: spec.pipelineRunId || plan.pipelineRunId || null,
+        result
+      };
+    });
+  }
+
+  const TEST_PLANS = [
+    {
+      id: 'TP-103-02', projectId: 'p-order', requirementId: 'RQ-103', iterationId: 'it-24',
+      version: 2, sourceTaskId: 'T-204', sourceNote: '测试生成任务', generatedAt: '2026-10-24 09:22',
+      confirmation: '已确认', status: 'current', label: '履约看板移动端 · v2', testBase: 'e2e/mobile-dashboard.spec.ts',
+      mrId: '!127', parseNote: '',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: 'coverage.html', raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/RQ-103/v2/' }
+    },
+    {
+      id: 'TP-103-01', projectId: 'p-order', requirementId: 'RQ-103', iterationId: 'it-24',
+      version: 1, sourceTaskId: 'T-191', sourceNote: '历史计划', generatedAt: '2026-10-18 16:05',
+      confirmation: '已确认', status: 'superseded', label: '履约看板移动端 · v1', testBase: 'e2e/mobile-dashboard.spec.ts',
+      mrId: null, parseNote: '',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: 'coverage.html', raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/RQ-103/v1/' }
+    },
+    {
+      id: 'TP-101-01', projectId: 'p-order', requirementId: 'RQ-101', iterationId: 'it-24',
+      version: 1, sourceTaskId: 'T-197', sourceNote: '历史计划', generatedAt: '2026-10-22 14:10',
+      confirmation: '已确认', status: 'current', label: '履约超时预警 · v1', testBase: 'e2e/fulfillment-alerts.spec.ts',
+      mrId: '!128', parseNote: '',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: 'coverage.html', raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/RQ-101/v1/' }
+    },
+    {
+      id: 'TP-111-01', projectId: 'p-order', requirementId: 'RQ-111', iterationId: 'it-24',
+      version: 1, sourceTaskId: 'T-203', sourceNote: '编码任务 · E2E 节点', generatedAt: '2026-10-24 09:58',
+      confirmation: '已确认', status: 'current', label: '履约节点配置化 · E2E', testBase: 'e2e/fulfillment-nodes.spec.ts',
+      mrId: '!125', pipelineRunId: 'RUN-9911', parseNote: '',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: 'coverage.html', raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/RQ-111/v1/' }
+    },
+    {
+      id: 'TP-PREVIEW-01', projectId: 'p-order', requirementId: null, iterationId: 'it-24',
+      version: 1, sourceTaskId: 'T-203', sourceNote: 'MR 预览 E2E', generatedAt: '2026-10-24 09:55',
+      confirmation: '不适用', status: 'current', label: 'MR !127 预览 E2E', testBase: 'e2e/preview-contract.spec.ts',
+      mrId: '!127', parseNote: '',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: null, raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/preview/!127/' }
+    },
+    {
+      id: 'TP-102-01', projectId: 'p-order', requirementId: 'RQ-102', iterationId: 'it-24',
+      version: 1, sourceTaskId: 'T-198', sourceNote: '历史计划', generatedAt: '2026-10-24 10:12',
+      confirmation: '待确认', status: 'warning', label: '异常单自动分派 · v1', testBase: 'e2e/exception-dispatch.spec.ts',
+      mrId: null, parseNote: 'test-cases.json 解析失败：cases[7].ac_ids 引用了不存在的验收条目 AC-102-9；整份产物未导入，无上一有效版本可沿用。',
+      artifact: { plan: 'test-plan.md', report: 'test-report.json', coverage: null, raw: 'test-cases.json', ref: 'oss://platform-artifacts/p-order/RQ-102/v1/' }
+    }
+  ];
+
+  const RQ103_BASE_SPECS = [
+    { key: 'RQ-103::E2E::viewport-390', title: '390px 视口初始化', type: 'E2E', priority: 'P0', acIds: ['AC-103-1'], expected: '页面以 390px 视口正常渲染，核心区域可见。', codeRef: 'e2e/mobile-dashboard.spec.ts:42' },
+    { key: 'RQ-103::E2E::no-horizontal-scroll', title: '390px 无横向滚动', type: 'E2E', priority: 'P0', acIds: ['AC-103-1'], expected: '页面宽度不超过视口，无横向滚动。', codeRef: 'e2e/mobile-dashboard.spec.ts:58' },
+    { key: 'RQ-103::E2E::sidebar-toggle', title: '侧栏收起与展开', type: 'E2E', priority: 'P1', acIds: ['AC-103-1'], expected: '侧栏可收起与展开，主内容不被遮挡。', codeRef: 'e2e/mobile-dashboard.spec.ts:74' },
+    { key: 'RQ-103::E2E::touch-target', title: '触控目标 ≥44px', type: 'E2E', priority: 'P1', acIds: ['AC-103-1'], expected: '主要操作按钮触控区域不小于 44x44。', codeRef: 'e2e/mobile-dashboard.spec.ts:91' },
+    { key: 'RQ-103::E2E::table-horizontal-scroll', title: '小屏表格横向滚动', type: 'E2E', priority: 'P1', acIds: ['AC-103-1'], expected: '宽表格在自身容器内横向滚动，不撑破页面。', codeRef: 'e2e/mobile-dashboard.spec.ts:108' },
+    { key: 'RQ-103::E2E::route-layout', title: '路由切换后布局保持', type: 'E2E', priority: 'P1', acIds: ['AC-103-1'], expected: '路由切换后移动端布局与滚动位置符合预期。', codeRef: 'e2e/mobile-dashboard.spec.ts:126' },
+    { key: 'RQ-103::E2E::filter-panel', title: '移动端筛选面板', type: 'E2E', priority: 'P1', acIds: ['AC-103-1'], expected: '筛选面板可打开、选择与重置，结果正确。', codeRef: 'e2e/mobile-dashboard.spec.ts:143' },
+    { key: 'RQ-103::E2E::metric-cards', title: '核心指标卡片完整', type: 'E2E', priority: 'P0', acIds: ['AC-103-2'], serviceId: 'order-web', expected: '核心指标卡片全部展示，标题与数值可见。', codeRef: 'e2e/mobile-dashboard.spec.ts:162' },
+    { key: 'RQ-103::INT::metric-definition', title: '指标口径与后端一致', type: '集成', priority: 'P0', acIds: ['AC-103-2'], serviceId: 'order-api', expected: '看板指标与 summary 接口口径一致。', codeRef: 'server/dashboard/metrics_test.go:88' },
+    { key: 'RQ-103::INT::refresh-timestamp', title: '数据刷新与时间戳', type: '集成', priority: 'P1', acIds: ['AC-103-2'], serviceId: 'order-api', expected: '刷新后数据与时间戳同步更新。', codeRef: 'server/dashboard/metrics_test.go:112' },
+    { key: 'RQ-103::UNIT::empty-value', title: '指标空值占位', type: '单元', priority: 'P2', acIds: ['AC-103-2'], serviceId: 'order-api', expected: '空值显示占位符，不出现 NaN 或 undefined。', codeRef: 'server/dashboard/format_test.go:31' },
+    { key: 'RQ-103::E2E::metric-sort', title: '指标排序', type: 'E2E', priority: 'P2', acIds: ['AC-103-2'], expected: '按指标排序后列表顺序正确。', codeRef: 'e2e/mobile-dashboard.spec.ts:181' },
+    { key: 'RQ-103::E2E::metric-drilldown', title: '指标下钻', type: 'E2E', priority: 'P2', acIds: ['AC-103-2'], expected: '点击指标可下钻到明细，返回后筛选保持。', codeRef: 'e2e/mobile-dashboard.spec.ts:198' },
+    { key: 'RQ-103::INT::metric-permission', title: '指标权限过滤', type: '集成', priority: 'P1', acIds: ['AC-103-2'], serviceId: 'order-api', expected: '无权限指标不返回，不泄露客户数据。', codeRef: 'server/dashboard/metrics_test.go:147' }
+  ];
+
+  const RQ103_V2_EXTRA_SPECS = [
+    {
+      key: 'RQ-103::E2E::first-screen-budget', title: '首屏加载 ≤2 秒', type: 'E2E', priority: 'P0', acIds: ['AC-103-3'],
+      expected: '首屏 LCP ≤2s，接口与静态资源加载完成。', codeRef: 'e2e/mobile-dashboard.spec.ts:216',
+      status: '失败', duration: '2.8s', environment: 'preview',
+      error: '首屏 LCP 2.8s，超过 2s 预算；主要耗时在 /api/dashboard/summary 串行请求。',
+      evidence: [
+        { kind: 'screenshot', label: '首屏性能瀑布图', ref: 'oss://platform-artifacts/p-order/RQ-103/v2/evidence/first-screen.png' },
+        { kind: 'trace', label: 'Playwright Trace', ref: 'oss://platform-artifacts/p-order/RQ-103/v2/evidence/first-screen-trace.zip' }
+      ]
+    },
+    { key: 'RQ-103::INT::first-screen-parallel', title: '首屏接口并发', type: '集成', priority: 'P1', acIds: ['AC-103-3'], serviceId: 'order-api', expected: 'summary 与 alerts 接口并发请求，总耗时符合预算。', codeRef: 'server/dashboard/loader_test.go:52' },
+    { key: 'RQ-103::E2E::skeleton', title: '骨架屏展示', type: 'E2E', priority: 'P1', acIds: ['AC-103-3'], expected: '数据返回前展示骨架屏，无布局跳动。', codeRef: 'e2e/mobile-dashboard.spec.ts:233' },
+    { key: 'RQ-103::INT::asset-cache', title: '静态资源缓存', type: '集成', priority: 'P2', acIds: ['AC-103-3'], serviceId: 'order-api', expected: '静态资源带 cache-control，重复访问命中缓存。', codeRef: 'server/dashboard/static_test.go:26' }
+  ];
+
+  const RQ101_SPECS = [
+    { key: 'RQ-101::INT::threshold-trigger', title: '超时阈值触发', type: '集成', priority: 'P0', acIds: ['AC-101-1'], serviceId: 'order-api', expected: '节点超时 5 分钟内产生一条告警。', codeRef: 'server/fulfillment/alert_test.go:64' },
+    { key: 'RQ-101::UNIT::threshold-boundary', title: '阈值边界 4:59 / 5:00', type: '单元', priority: 'P0', acIds: ['AC-101-1'], serviceId: 'order-api', expected: '4:59 不触发，5:00 触发一次。', codeRef: 'server/fulfillment/alert_test.go:91' },
+    { key: 'RQ-101::INT::alert-dedupe', title: '告警去重', type: '集成', priority: 'P1', acIds: ['AC-101-1'], serviceId: 'order-api', expected: '同一节点连续超时只保留一条活跃告警。', codeRef: 'server/fulfillment/alert_test.go:118' },
+    { key: 'RQ-101::INT::alert-escalation', title: '告警升级', type: '集成', priority: 'P1', acIds: ['AC-101-1'], serviceId: 'order-api', expected: '超时持续升级到对应负责人与群组。', codeRef: 'server/fulfillment/alert_test.go:146' },
+    { key: 'RQ-101::INT::alert-recovery', title: '告警恢复', type: '集成', priority: 'P2', acIds: ['AC-101-1'], serviceId: 'order-api', expected: '节点恢复后告警自动关闭并留痕。', codeRef: 'server/fulfillment/alert_test.go:173' },
+    { key: 'RQ-101::E2E::board-list', title: '看板列表展示', type: 'E2E', priority: 'P0', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '履约看板展示全部超时节点与告警。', codeRef: 'e2e/fulfillment-alerts.spec.ts:38' },
+    { key: 'RQ-101::E2E::board-warehouse-filter', title: '看板按仓库筛选', type: 'E2E', priority: 'P1', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '按仓库筛选后仅展示对应节点。', codeRef: 'e2e/fulfillment-alerts.spec.ts:56' },
+    { key: 'RQ-101::E2E::board-carrier-filter', title: '看板按承运商筛选', type: 'E2E', priority: 'P1', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '按承运商筛选后仅展示对应节点。', codeRef: 'e2e/fulfillment-alerts.spec.ts:73' },
+    { key: 'RQ-101::E2E::board-sort', title: '看板排序', type: 'E2E', priority: 'P2', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '按超时时长与优先级排序正确。', codeRef: 'e2e/fulfillment-alerts.spec.ts:91' },
+    { key: 'RQ-101::E2E::board-empty', title: '看板空状态', type: 'E2E', priority: 'P2', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '无超时节点时展示空状态，不报错。', codeRef: 'e2e/fulfillment-alerts.spec.ts:108' },
+    { key: 'RQ-101::E2E::board-export', title: '看板导出', type: 'E2E', priority: 'P2', acIds: ['AC-101-3'], serviceId: 'order-web', expected: '导出 CSV 字段完整，筛选条件生效。', codeRef: 'e2e/fulfillment-alerts.spec.ts:126' },
+    { keyDerived: true, title: '看板权限', type: '集成', priority: 'P1', acIds: ['AC-101-3'], serviceId: 'order-api', expected: '仅项目成员可查看看板与导出。', codeRef: 'server/fulfillment/board_test.go:82' }
+  ];
+
+  const RQ111_SPECS = [
+    { key: 'RQ-111::INT::add-node', title: '新增履约节点', type: '集成', priority: 'P0', acIds: ['AC-111-1'], serviceId: 'order-api', expected: '新增节点后配置生效并进入可选节点列表。', codeRef: 'server/fulfillment/nodes_test.go:44' },
+    { key: 'RQ-111::INT::delete-unused-node', title: '删除未被引用节点', type: '集成', priority: 'P0', acIds: ['AC-111-1'], serviceId: 'order-api', expected: '未被订单引用的节点可删除。', codeRef: 'server/fulfillment/nodes_test.go:71' },
+    { key: 'RQ-111::INT::delete-referenced-node', title: '删除被引用节点被拒绝', type: '集成', priority: 'P0', acIds: ['AC-111-1'], serviceId: 'order-api', expected: '存在历史订单引用时删除返回冲突错误。', codeRef: 'server/fulfillment/nodes_test.go:98' },
+    { key: 'RQ-111::E2E::reorder-nodes', title: '节点顺序调整', type: 'E2E', priority: 'P1', acIds: ['AC-111-1'], serviceId: 'order-web', expected: '拖拽调整顺序后新流程按新顺序执行。', codeRef: 'e2e/fulfillment-nodes.spec.ts:36' },
+    { key: 'RQ-111::UNIT::validate-node', title: '节点配置校验', type: '单元', priority: 'P2', acIds: ['AC-111-1'], serviceId: 'order-api', expected: '非法节点配置被拒绝并返回字段错误。', codeRef: 'server/fulfillment/nodes_test.go:126' },
+    { key: 'RQ-111::INT::hot-reload', title: '配置变更热加载', type: '集成', priority: 'P0', acIds: ['AC-111-2'], serviceId: 'order-api', expected: '配置变更 30 秒内生效，无需重启服务。', codeRef: 'server/fulfillment/nodes_test.go:154' },
+    { key: 'RQ-111::E2E::new-order-uses-new-node', title: '新订单使用新节点', type: 'E2E', priority: 'P0', acIds: ['AC-111-2'], serviceId: 'order-web', expected: '新创建订单按最新节点配置流转。', codeRef: 'e2e/fulfillment-nodes.spec.ts:58' },
+    { key: 'RQ-111::E2E::old-connection-kept', title: '热加载期间旧连接保持', type: 'E2E', priority: 'P2', acIds: ['AC-111-2'], serviceId: 'order-web', status: '跳过', duration: '0.2s', environment: 'preview', error: '演示浏览器无法稳定模拟长连接复用，按计划跳过。', expected: '热加载期间已建立连接不被中断。', codeRef: 'e2e/fulfillment-nodes.spec.ts:81' },
+    { key: 'RQ-111::E2E::config-rollback', title: '配置回滚', type: 'E2E', priority: 'P1', acIds: ['AC-111-2'], serviceId: 'order-web', status: '未执行', expected: '回滚后配置恢复到上一版本。', codeRef: 'e2e/fulfillment-nodes.spec.ts:104' }
+  ];
+
+  const PREVIEW_SPECS = [
+    { key: 'PREVIEW::E2E::home-load', title: '预览首页加载', type: 'E2E', priority: 'P1', acIds: [], serviceId: 'order-web', expected: '预览首页在 2 秒内完成首屏渲染。', codeRef: 'e2e/preview-contract.spec.ts:18' },
+    { key: 'PREVIEW::E2E::standalone-mount', title: '独立模式挂载', type: 'E2E', priority: 'P1', acIds: [], serviceId: 'order-web', expected: '独立模式可直接启动，无基座依赖。', codeRef: 'e2e/preview-contract.spec.ts:35' },
+    { key: 'PREVIEW::E2E::shell-route-switch', title: '基座内路由切换', type: 'E2E', priority: 'P1', acIds: [], serviceId: 'order-web', expected: '基座内切换到子应用后路由与菜单状态正确。', codeRef: 'e2e/preview-contract.spec.ts:52' },
+    { key: 'PREVIEW::E2E::unmount-clean', title: '卸载后无残留', type: 'E2E', priority: 'P1', acIds: [], serviceId: 'order-web', expected: '子应用卸载后定时器、事件监听与样式无残留。', codeRef: 'e2e/preview-contract.spec.ts:74' },
+    { key: 'PREVIEW::E2E::load-failure-fallback', title: '加载失败降级', type: 'E2E', priority: 'P1', acIds: [], serviceId: 'order-web', expected: '子应用加载失败展示降级页，不影响基座。', codeRef: 'e2e/preview-contract.spec.ts:93' }
+  ];
+
+  const TEST_CASES = [
+    ...makeTestCases(TEST_PLANS.find((plan) => plan.id === 'TP-103-02'), [...RQ103_BASE_SPECS, ...RQ103_V2_EXTRA_SPECS]),
+    ...makeTestCases(TEST_PLANS.find((plan) => plan.id === 'TP-103-01'), RQ103_BASE_SPECS),
+    ...makeTestCases(TEST_PLANS.find((plan) => plan.id === 'TP-101-01'), RQ101_SPECS),
+    ...makeTestCases(TEST_PLANS.find((plan) => plan.id === 'TP-111-01'), RQ111_SPECS),
+    ...makeTestCases(TEST_PLANS.find((plan) => plan.id === 'TP-PREVIEW-01'), PREVIEW_SPECS)
+  ];
+
+
   /* ---------------- MR diffs and commits ---------------- */
 
   // The literal header only supplies the function context; old/new counts are derived from rows.
@@ -2328,6 +2592,8 @@ func Next(state State, picked bool) State {
     servicePipelineTab: 'mr',
     pipelineTypeFilter: 'all',
     pipelineRunFilter: 'all',
+    pipelineServicePage: 1,
+    pipelineRunPage: 1,
     pipelineTimers: {},
     repoTab: 'code',
     repoFile: 'README.md',
@@ -2374,6 +2640,7 @@ func Next(state State, picked bool) State {
     docContext: null,
     docLeaveApproved: false,
     membersPage: 1,
+    membersTab: 'members',
     capSearch: '',
     capRisk: 'all',
     policyVersion: 12,
@@ -2381,11 +2648,13 @@ func Next(state State, picked bool) State {
     adminPage: 'users',
     obsProject: 'all',
     obsTab: 'overview',
+    obsView: 'delivery',
     traceProject: 'all',
     traceAgent: 'all',
     traceStatus: 'all',
     traceSearch: '',
     traceView: 'full',
+    tracePage: 1,
     apiTab: 'list',
     apiSearch: '',
     apiAppFilter: 'all',
@@ -2398,6 +2667,21 @@ func Next(state State, picked bool) State {
     apiChangeTypeFilter: 'all',
     apiChangeIterationFilter: 'all',
     apiChangeBreakingOnly: false,
+    apiServicePage: 1,
+    apiEndpointPage: 1,
+    apiChangePage: 1,
+    testTab: 'catalog',
+    testSearch: '',
+    testIterationFilter: 'current',
+    testRequirementFilter: 'all',
+    testAppFilter: 'all',
+    testServiceFilter: 'all',
+    testTypeFilter: 'all',
+    testResultFilter: 'all',
+    testView: 'requirement',
+    testPlanSelections: {},
+    testCasePage: 1,
+    testIndexPage: 1,
     auditSearch: '',
     navConfig: DEFAULT_NAV.map((item) => ({ ...item })),
     releaseSeq: 103,
@@ -2455,6 +2739,22 @@ func Next(state State, picked bool) State {
   const projectApiEndpoints = (projectId) => API_ENDPOINTS.filter((item) => item.projectId === projectId);
   const projectApiChanges = (projectId) => API_CHANGES.filter((item) => item.projectId === projectId);
   const projectApplications = (projectId) => APPLICATIONS.filter((item) => item.projectId === projectId);
+  const testPlanById = (id) => TEST_PLANS.find((item) => item.id === id);
+  const testCaseById = (id) => TEST_CASES.find((item) => item.id === id);
+  const projectTestPlans = (projectId) => TEST_PLANS.filter((item) => item.projectId === projectId);
+  const projectTestCases = (projectId) => TEST_CASES.filter((item) => item.projectId === projectId);
+  const requirementTestPlans = (requirementId) => TEST_PLANS
+    .filter((item) => item.requirementId === requirementId)
+    .slice()
+    .sort((a, b) => b.version - a.version || String(b.generatedAt).localeCompare(String(a.generatedAt)));
+  const testCasesForPlan = (planId) => TEST_CASES.filter((item) => item.planId === planId);
+  function selectedTestPlan(requirementId) {
+    const plans = requirementTestPlans(requirementId);
+    if (!plans.length) return null;
+    const selected = state.testPlanSelections[requirementId];
+    return plans.find((plan) => plan.id === selected) || plans.find((plan) => plan.status === 'current') || plans[0];
+  }
+  const testSourceTask = (item) => (item?.sourceTaskId ? taskById(item.sourceTaskId) : null);
   const pipelineRunById = (id) => PIPELINES.find((item) => item.id === id);
   const serviceRuns = (serviceId, type = null) => PIPELINES.filter((item) => item.serviceId === serviceId && (!type || item.type === type));
   const latestServiceRun = (serviceId, type) => serviceRuns(serviceId, type)[0] || null;
@@ -2511,6 +2811,27 @@ func Next(state State, picked bool) State {
     state.apiChangeTypeFilter = 'all';
     state.apiChangeIterationFilter = 'all';
     state.apiChangeBreakingOnly = false;
+    state.apiServicePage = 1;
+    state.apiEndpointPage = 1;
+    state.apiChangePage = 1;
+  }
+
+  function resetTestFilters() {
+    state.testSearch = '';
+    state.testIterationFilter = 'current';
+    state.testRequirementFilter = 'all';
+    state.testAppFilter = 'all';
+    state.testServiceFilter = 'all';
+    state.testTypeFilter = 'all';
+    state.testResultFilter = 'all';
+    state.testCasePage = 1;
+    state.testIndexPage = 1;
+  }
+
+  function resetTestState() {
+    resetTestFilters();
+    state.testView = 'requirement';
+    state.testPlanSelections = {};
   }
 
   function iterationStats(iterationId) {
@@ -2537,6 +2858,10 @@ func Next(state State, picked bool) State {
     '#/apis/': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 目录' },
     '#/apis/changes': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 变更记录' },
     '#/apis/changes/': { module: 'projects', page: 'apis', sidebar: 'project', title: 'API 变更记录' },
+    '#/tests': { module: 'projects', page: 'tests', sidebar: 'project', title: '测试用例目录' },
+    '#/tests/': { module: 'projects', page: 'tests', sidebar: 'project', title: '测试用例目录' },
+    '#/tests/coverage': { module: 'projects', page: 'tests', sidebar: 'project', title: '验收覆盖' },
+    '#/tests/coverage/': { module: 'projects', page: 'tests', sidebar: 'project', title: '验收覆盖' },
     '#/runtime': { module: 'projects', page: 'runtime', sidebar: 'project', title: '应用运行' },
     '#/observability': { module: 'projects', page: 'observability', sidebar: 'project', title: '可观测' },
     '#/observability/traces': { module: 'projects', page: 'observability', sidebar: 'project', title: 'Agent 执行记录' },
@@ -2637,6 +2962,37 @@ func Next(state State, picked bool) State {
     return endpoint;
   }
 
+  const testCaseRouteInfo = () => {
+    const projectMatch = state.route.match(/^#\/projects\/([^/?#]+)\/tests\/cases\/([^/?#]+)\/?$/);
+    if (projectMatch) {
+      try {
+        return { projectId: decodeURIComponent(projectMatch[1]), caseId: decodeURIComponent(projectMatch[2]) };
+      } catch (error) {
+        return null;
+      }
+    }
+    const match = state.route.match(/^#\/tests\/cases\/([^/?#]+)\/?$/);
+    if (!match) return null;
+    try {
+      return { projectId: null, caseId: decodeURIComponent(match[1]) };
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const isTestCoverageRoute = () => state.route === '#/tests/coverage' || state.route === '#/tests/coverage/';
+  const isTestsRoute = () => state.route === '#/tests' || state.route === '#/tests/' || state.route.startsWith('#/tests/') || !!testCaseRouteInfo();
+
+  function syncTestProject() {
+    const info = testCaseRouteInfo();
+    const testCase = info ? testCaseById(info.caseId) : null;
+    if (!testCase) return null;
+    if (info.projectId && testCase.projectId !== info.projectId) return null;
+    state.projectId = info.projectId || testCase.projectId;
+    state.iterationId = projectById(state.projectId)?.iterationId || state.iterationId;
+    return testCase;
+  }
+
   const docRouteInfo = () => {
     const match = state.route.match(/^#\/knowledge\/(?:(global)\/)?([^/?#]+)(\/edit)?\/?$/);
     if (!match) return null;
@@ -2689,6 +3045,9 @@ func Next(state State, picked bool) State {
     if (repoRouteInfo()) return '代码仓';
     if (isKnowledgeRoute()) return '知识库';
     if (pipelineRouteInfo()) return '流水线';
+    if (testCaseRouteInfo()) return '用例详情';
+    if (isTestCoverageRoute()) return '验收覆盖';
+    if (isTestsRoute()) return '测试用例目录';
     if (apiRouteInfo()) return '接口详情';
     if (isApiChangesRoute()) return 'API 变更记录';
     return ROUTES[state.route]?.title || '项目空间';
@@ -2710,10 +3069,11 @@ func Next(state State, picked bool) State {
     syncDocProject();
     syncPipelineProject();
     syncApiProject();
+    syncTestProject();
     const isPipelineRoute = state.route === '#/pipelines' || state.route.startsWith('#/pipelines/');
     const meta = taskIdFromRoute()
       ? ROUTES['#/agents']
-      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (isPipelineRoute ? ROUTES['#/pipelines'] : (apiRouteInfo() ? ROUTES['#/apis'] : (ROUTES[state.route] || ROUTES['#/projects'])))));
+      : (repoRouteInfo() ? ROUTES['#/code'] : (isKnowledgeRoute() ? ROUTES['#/knowledge'] : (isPipelineRoute ? ROUTES['#/pipelines'] : (isTestsRoute() ? ROUTES['#/tests'] : (apiRouteInfo() ? ROUTES['#/apis'] : (ROUTES[state.route] || ROUTES['#/projects']))))));
     const sidebar = $('#sidebar');
     const shell = $('#shell');
     if (meta.placeholder || meta.sidebar === 'none' || (meta.sidebar === 'project' && !PROJECTS.length)) {
@@ -2736,6 +3096,7 @@ func Next(state State, picked bool) State {
       { page: 'agents', label: 'Agent 任务', icon: 'bot', route: '#/agents' },
       { page: 'code', label: '代码仓', icon: 'code', route: '#/code' },
       { page: 'apis', label: 'API', icon: 'plug', route: '#/apis' },
+      { page: 'tests', label: '测试', icon: 'shield', route: '#/tests' },
       { page: 'knowledge', label: '知识库', icon: 'file', route: '#/knowledge' },
       { page: 'pipelines', label: '流水线', icon: 'pipe', route: '#/pipelines' },
       { page: 'observability', label: '可观测', icon: 'chart', route: '#/observability' },
@@ -2780,13 +3141,16 @@ func Next(state State, picked bool) State {
     syncDocProject();
     syncPipelineProject();
     syncApiProject();
+    syncTestProject();
     const meta = metaArg || ROUTES[state.route] || ROUTES['#/projects'];
     const main = $('#main');
     const scroll = window.scrollY;
     const isTaskPage = !!taskIdFromRoute();
     clearTaskTimers();
     main.innerHTML = renderPage(meta);
-    main.classList.toggle('main-fill', isTaskPage ? false : (meta.page === 'requirements' && ['list', 'defects'].includes(state.reqTab)) || meta.page === 'agents');
+    const fillMain = isTaskPage ? false : (meta.page === 'requirements' && ['list', 'defects'].includes(state.reqTab)) || meta.page === 'agents' || meta.page === 'tests' || meta.page === 'pipelines' || meta.page === 'apis' || meta.page === 'members' || meta.page === 'observability' || !!apiRouteInfo() || !!testCaseRouteInfo() || (pipelineRouteInfo()?.kind === 'runs');
+    main.classList.toggle('main-fill', fillMain);
+    $('#shell')?.classList.toggle('shell-fill', fillMain);
     main.classList.toggle('main-task', isTaskPage);
     main.classList.remove('page-in');
     void main.offsetWidth;
@@ -2832,6 +3196,8 @@ func Next(state State, picked bool) State {
     if (state.route.startsWith('#/pipelines/')) return renderPipelineNotFound('流水线地址无效');
     const apiInfo = apiRouteInfo();
     if (apiInfo) return renderApiDetail(apiInfo.apiId, apiInfo.projectId);
+    const testInfo = testCaseRouteInfo();
+    if (testInfo) return renderTestCaseDetail(testInfo.caseId, testInfo.projectId);
     const taskPreviewInfo = taskPreviewRouteInfo();
     if (taskPreviewInfo) return renderTaskPreview(taskPreviewInfo.taskId);
     const taskId = taskIdFromRoute();
@@ -2845,6 +3211,7 @@ func Next(state State, picked bool) State {
       case 'knowledge': return renderKnowledge();
       case 'pipelines': return renderPipelines();
       case 'apis': return renderApis();
+      case 'tests': return renderTests();
       case 'runtime': return renderRuntime();
       case 'observability': return renderObservability();
       case 'adminUsers': return renderAdminUsers();
@@ -2861,7 +3228,6 @@ func Next(state State, picked bool) State {
   function renderProjects() {
     const hasProjects = PROJECTS.length > 0;
     return `
-      ${pageHead('项目空间', hasProjects ? `共 ${PROJECTS.length} 个项目，选择项目进入或创建新项目。` : '创建第一个项目，开始需求、Agent 与发布交付。', `<button class="btn btn-primary" type="button" data-action="new-project">${icon('plus', 14)} 新建项目</button>`)}
       ${hasProjects ? `<div class="project-grid">
         ${PROJECTS.map((item) => projectCard(item)).join('')}
         <button class="project-new-card" type="button" data-action="new-project">
@@ -2933,18 +3299,23 @@ func Next(state State, picked bool) State {
     const changes = AUDIT
       .filter((item) => item.detail?.projectId === project.id && ['添加项目成员', '调整成员角色', '移除项目成员'].includes(item.action))
       .slice(0, 6);
-    return `
-      ${pageHead('团队管理', `当前项目：${esc(project.name)} · ${members.length} 名成员 · 角色按项目隔离`, `
-        <button class="btn btn-outline" type="button" data-action="toast" data-msg="成员权限以平台虚拟账号为准；所有变更写入审计">${icon('audit', 14)} 权限说明</button>
-        <button class="btn btn-primary" type="button" data-action="add-member">${icon('plus', 14)} 添加成员</button>`)}
-      <div class="kpi-grid">
-        ${kpi('成员总数', String(members.length), '项目级 RBAC · 一人一号', { icon: 'users', hero: true })}
-        ${kpi('管理角色', String(managerCount), 'Owner / Maintainer', { icon: 'admin' })}
-        ${kpi('未启用 MFA', String(mfaMissing), mfaMissing ? '建议尽快启用' : '全部已启用', { icon: 'shield' })}
-        ${kpi('本月加入', String(newThisMonth), '按加入时间统计', { icon: 'clock' })}
+    const activeTab = state.membersTab === 'roles' ? 'roles' : 'members';
+    state.membersTab = activeTab;
+    return `<div class="members-page">
+      <h1 class="sr-only">团队管理</h1>
+      <div class="tabs">
+        <button class="tab ${activeTab === 'members' ? 'active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'members'}" data-action="members-tab" data-tab="members">成员管理<span class="tab-count">${members.length}</span></button>
+        <button class="tab ${activeTab === 'roles' ? 'active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'roles'}" data-action="members-tab" data-tab="roles">角色与变更</button>
       </div>
+      ${activeTab === 'members' ? `
+      ${summaryStrip([
+        { label: '成员总数', value: String(members.length), meta: '项目级 RBAC · 一人一号' },
+        { label: '管理角色', value: String(managerCount), meta: 'Owner / Maintainer' },
+        { label: '未启用 MFA', value: String(mfaMissing), meta: mfaMissing ? '建议尽快启用' : '全部已启用' },
+        { label: '本月加入', value: String(newThisMonth), meta: '按加入时间统计' }
+      ])}
       <section class="card">
-        <div class="card-head"><div><div class="card-title">项目成员</div><div class="card-sub">成员加入后立即获得项目权限；Owner 不可被移除</div></div><div class="card-actions"><span class="tag">${icon('users', 11)} ${members.length} 名成员</span></div></div>
+        <div class="card-head"><div><div class="card-title">项目成员</div><div class="card-sub">成员加入后立即获得项目权限；Owner 不可被移除</div></div><div class="card-actions"><span class="tag">${icon('users', 11)} ${members.length} 名成员</span><button class="btn btn-primary btn-sm" type="button" data-action="add-member">${icon('plus', 13)} 添加成员</button></div></div>
         <div class="card-body" style="padding-top:12px;">
           <div class="table-wrap member-table"><table>
             <thead><tr><th>成员</th><th>项目角色</th><th>平台角色</th><th>MFA</th><th>加入项目</th><th>操作</th></tr></thead>
@@ -2973,20 +3344,22 @@ func Next(state State, picked bool) State {
           </div>
         </div>
       </section>
-      <div class="grid grid-main" style="margin-top:16px;">
+      ` : `
+      <div class="grid grid-main">
         ${card('角色权限说明', '项目级角色；平台管理员拥有跨项目权限', `<div class="table-wrap"><table class="role-matrix">
           <thead><tr><th>权限</th><th>Owner</th><th>Maintainer</th><th>Developer</th><th>Viewer</th><th>Auditor</th></tr></thead>
           <tbody>
             ${[['查看项目', '✓', '✓', '✓', '✓', '✓'], ['需求管理', '✓', '✓', '✓', '—', '—'], ['代码与流水线', '✓', '✓', '✓', '—', '—'], ['成员管理', '✓', '✓', '—', '—', '—'], ['发起发布', '✓', '✓', '—', '—', '—'], ['审批发布', '✓', '—', '—', '—', '—'], ['审计查看', '—', '—', '—', '—', '✓']].map((row) => `<tr>${row.map((cell, index) => index === 0 ? `<td>${esc(cell)}</td>` : `<td><span class="${cell === '✓' ? 'check' : 'dash'}">${cell}</span></td>`).join('')}</tr>`).join('')}
           </tbody>
-        </table></div>`)}
+        </table></div>`, '<button class="btn btn-outline btn-sm" type="button" data-action="toast" data-msg="成员权限以平台虚拟账号为准；所有变更写入审计">权限说明</button>')}
         ${card('最近成员变更', '仅当前项目；完整记录见平台审计', `<div class="activity-list">${changes.length ? changes.map((item) => `<div class="activity-item">
           <span class="activity-icon">${icon('users', 12)}</span>
           <div class="activity-copy"><b>${esc(item.action)} · ${esc(item.detail?.member || '—')}</b><small>${esc(item.detail?.after?.role || item.detail?.before?.role || '—')} · ${esc(item.time)}</small></div>
         </div>`).join('') : '<div class="empty-table">暂无成员变更</div>'}</div>`, '<button class="card-link" type="button" data-action="nav" data-route="#/admin/audit">全部审计</button>')}
       </div>
+      `}
       <p class="hint">Owner 唯一且不可移除；添加成员只能选择已有平台虚拟账号。角色变更与移除操作会写入审计，演示数据刷新后恢复。</p>
-    `;
+    </div>`;
   }
 
   /* ---------------- pages: requirements ---------------- */
@@ -3293,10 +3666,10 @@ func Next(state State, picked bool) State {
     const activeTab = tabs.some((tab) => tab.id === state.agentTab) ? state.agentTab : 'board';
     state.agentTab = activeTab;
     return `<div class="agents-page">
-      ${pageHead('Agent 任务', `项目：${esc(currentProject().name)} · ${tasks.length} 个执行任务 · 按执行状态分组`, `<button class="btn btn-primary" type="button" data-action="new-task">${icon('plus', 14)} 新建任务</button>`)}
-      <div class="tabs agent-tabs">
+      <h1 class="sr-only">Agent 任务</h1>
+      ${tabsWithActions(`<div class="tabs agent-tabs">
         ${tabs.map((tab) => `<button class="tab ${activeTab === tab.id ? 'active' : ''}" type="button" data-action="agent-tab" data-tab="${tab.id}">${tab.label}${tab.count == null ? '' : `<span class="tab-count">${tab.count}</span>`}</button>`).join('')}
-      </div>
+      </div>`, `<button class="btn btn-primary" type="button" data-action="new-task">${icon('plus', 14)} 新建任务</button>`)}
       ${activeTab === 'board' ? agentTaskBoardView() : ''}
     </div>`;
   }
@@ -4369,14 +4742,16 @@ func Next(state State, picked bool) State {
     if (artifact === 'test-report') {
       title = '测试报告';
       sub = `${task ? task.id : '—'} · 单测与冒烟`;
-      const cases = [
-        ['订单状态流转', '通过', '42ms'],
-        ['异常流转高亮', '通过', '38ms'],
-        ['状态图渲染', '通过', '51ms'],
-        ['权限边界', '通过', '27ms']
-      ];
-      body = `<div class="drawer-section"><div class="meta-grid"><div><div class="meta-label">用例</div><div class="meta-value">24 条</div></div><div><div class="meta-label">通过</div><div class="meta-value">24</div></div><div><div class="meta-label">失败</div><div class="meta-value">0</div></div><div><div class="meta-label">耗时</div><div class="meta-value">42s</div></div></div></div>
-        <div class="drawer-section"><div class="drawer-section-title">用例明细（节选）</div><div class="table-wrap"><table><thead><tr><th>用例</th><th>结果</th><th>耗时</th></tr></thead><tbody>${cases.map(([name, result, duration]) => `<tr><td>${esc(name)}</td><td>${pill(result === '通过' ? '成功' : '失败')}</td><td>${esc(duration)}</td></tr>`).join('')}</tbody></table></div></div>`;
+      const linkedPlan = task?.requirementId ? requirementTestPlans(task.requirementId).find((plan) => plan.status === 'current') : null;
+      const linkedCases = linkedPlan ? testCasesForPlan(linkedPlan.id) : [];
+      const linkedCoverage = linkedPlan ? testPlanCoverage(linkedPlan) : null;
+      const cases = linkedCases.slice(0, 4).map((item) => [item.title, item.result.status, item.result.duration]);
+      const summaryCells = linkedPlan
+        ? `<div><div class="meta-label">用例</div><div class="meta-value">${linkedCases.length} 条</div></div><div><div class="meta-label">通过</div><div class="meta-value">${linkedCoverage.counts.通过 || 0}</div></div><div><div class="meta-label">失败</div><div class="meta-value">${linkedCoverage.counts.失败 || 0}</div></div><div><div class="meta-label">验收覆盖</div><div class="meta-value">${linkedCoverage.covered}/${linkedCoverage.total}</div></div>`
+        : '<div><div class="meta-label">用例</div><div class="meta-value">—</div></div><div><div class="meta-label">通过</div><div class="meta-value">—</div></div><div><div class="meta-label">失败</div><div class="meta-value">—</div></div><div><div class="meta-label">验收覆盖</div><div class="meta-value">—</div></div>';
+      body = `<div class="drawer-section"><div class="meta-grid">${summaryCells}</div></div>
+        <div class="drawer-section"><div class="drawer-section-title">用例明细（节选）</div>${cases.length ? `<div class="table-wrap"><table><thead><tr><th>用例</th><th>结果</th><th>耗时</th></tr></thead><tbody>${cases.map(([name, result, duration]) => `<tr><td>${esc(name)}</td><td>${testResultPill(result)}</td><td>${esc(duration)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty-table">该任务没有结构化测试用例；完整测试计划请进入测试目录。</div>'}</div>
+        <div class="drawer-section"><div class="release-note">完整用例、验收覆盖与失败证据在「测试」目录查看；本抽屉仅保留摘要。</div><button class="btn btn-outline btn-sm" type="button" data-action="open-test-plan-from-artifact" data-req="${esc(task?.requirementId || '')}" data-plan="${esc(linkedPlan?.id || '')}">${icon('shield', 13)} 查看用例目录 →</button></div>`;
     } else if (artifact === 'analysis') {
       title = '分析结果';
       sub = 'analysis.md · 需求分析 Agent';
@@ -5069,7 +5444,7 @@ func Next(state State, picked bool) State {
     const project = currentProject();
     const repos = projectRepos(project.id);
     return `
-      ${pageHead('代码仓', `项目：${esc(project.name)} · Gitea 唯一代码仓，点击仓库查看代码与合并请求`, `<button class="btn btn-outline" type="button" data-action="toast" data-msg="演示环境：将打开 Gitea">${icon('external', 14)} 打开 Gitea</button>`)}
+      ${listToolbar(`${repos.length} 个仓库 · ${esc(project.name)}`, `<button class="btn btn-outline" type="button" data-action="toast" data-msg="演示环境：将打开 Gitea">${icon('external', 14)} 打开 Gitea</button>`)}
       <div class="grid grid-2">${repos.map((repo) => `<section class="card repo-card" data-action="open-repo" data-id="${repo.id}" tabindex="0" role="button">
         <div class="card-body" style="padding:16px;">
           <div class="flex" style="align-items:flex-start;gap:10px;">
@@ -5730,7 +6105,7 @@ func Next(state State, picked bool) State {
     ];
     return `<div class="doc-page">
       <button class="doc-back" type="button" data-action="back-doc-preview" data-id="${doc.id}">← 返回预览</button>
-      ${pageHead('编辑文档', `${doc.id} · ${esc(projectById(doc.projectId)?.name || '')}`, `<button class="btn btn-outline" type="button" data-action="cancel-doc-edit" data-id="${doc.id}">取消</button><button class="btn btn-primary" type="submit" form="doc-edit-form">保存</button>`)}
+      ${detailHead('编辑文档', `${doc.id} · ${esc(projectById(doc.projectId)?.name || '')}`, `<button class="btn btn-outline" type="button" data-action="cancel-doc-edit" data-id="${doc.id}">取消</button><button class="btn btn-primary" type="submit" form="doc-edit-form">保存</button>`)}
       <form id="doc-edit-form" data-form="save-doc" data-id="${doc.id}">
         <div class="card doc-edit-meta">
           <div class="field-row">
@@ -5754,11 +6129,11 @@ func Next(state State, picked bool) State {
     const projectCount = projectDocs(project.id).length;
     const globalCount = DOCS.filter((doc) => doc.published).length;
     return `<div class="knowledge-page">
-      ${pageHead('知识库', `项目：${esc(project.name)} · 需求规格、方案设计与交付文档`, `<button class="btn btn-primary" type="button" data-action="new-doc">${icon('plus', 14)} 新建文档</button>`)}
-      <div class="tabs">
+      <h1 class="sr-only">知识库</h1>
+      ${tabsWithActions(`<div class="tabs">
         <button class="tab ${state.knowledgeTab === 'project' ? 'active' : ''}" type="button" data-action="knowledge-tab" data-tab="project">本项目文档 <span class="tab-count">${projectCount}</span></button>
         <button class="tab ${state.knowledgeTab === 'global' ? 'active' : ''}" type="button" data-action="knowledge-tab" data-tab="global">平台总库 <span class="tab-count">${globalCount}</span></button>
-      </div>
+      </div>`, `<button class="btn btn-primary" type="button" data-action="new-doc">${icon('plus', 14)} 新建文档</button>`)}
       ${state.knowledgeTab === 'global' ? renderGlobalDocs() : renderProjectDocs()}
     </div>`;
   }
@@ -5864,23 +6239,30 @@ func Next(state State, picked bool) State {
     const runs = projectPipelines(state.projectId);
     const tab = ['services', 'runs'].includes(state.pipelineTab) ? state.pipelineTab : 'services';
     state.pipelineTab = tab;
+    const body = tab === 'services'
+      ? `<div class="pipeline-overview-body">${pipelineServiceOverview()}</div>`
+      : `<div class="pipeline-runs-body">${pipelineRunHistory(runs)}</div>`;
     return `<div class="pipeline-page">
-      ${pageHead('流水线', `项目：${esc(currentProject().name)} · 应用聚合服务，每个服务独立构建、验证与发布`, `<span class="agent-watch-badge">${icon('bot', 13)} Agent 监视中</span><button class="btn btn-primary" type="button" data-action="run-pipeline">${icon('play', 14)} 触发 MR 流水线</button>`)}
-      <div class="tabs pipeline-overview-tabs">
+      <h1 class="sr-only">流水线</h1>
+      ${tabsWithActions(`<div class="tabs pipeline-overview-tabs">
         <button class="tab ${tab === 'services' ? 'active' : ''}" type="button" data-action="pipeline-tab" data-tab="services">服务流水线<span class="tab-count">${projectApplications(state.projectId).reduce((sum, app) => sum + app.serviceIds.length, 0)}</span></button>
         <button class="tab ${tab === 'runs' ? 'active' : ''}" type="button" data-action="pipeline-tab" data-tab="runs">运行记录<span class="tab-count">${runs.length}</span></button>
-      </div>
-      ${tab === 'services' ? pipelineServiceOverview() : pipelineRunHistory(runs)}
+      </div>`, `<span class="agent-watch-badge">${icon('bot', 13)} Agent 监视中</span><button class="btn btn-primary" type="button" data-action="run-pipeline">${icon('play', 14)} 触发 MR 流水线</button>`)}
+      ${body}
     </div>`;
   }
 
   function pipelineServiceOverview() {
     const applications = projectApplications(state.projectId);
     if (!applications.length) return '<div class="empty"><h2>当前项目还没有服务</h2><p>创建服务并绑定代码仓后即可使用流水线。</p></div>';
-    return applications.map((application) => `<section class="pipeline-app-group" data-id="${application.id}">
+    const totalPages = Math.max(1, applications.length);
+    const currentPage = Math.min(Math.max(1, state.pipelineServicePage || 1), totalPages);
+    state.pipelineServicePage = currentPage;
+    const application = applications[currentPage - 1];
+    return `<section class="pipeline-app-group" data-id="${application.id}">
       <div class="pipeline-app-head"><div><div class="pipeline-app-title">${icon('grid', 15)} ${esc(application.name)}<span class="tag">逻辑应用</span></div><p>${esc(application.description)} · ${application.serviceIds.length} 个独立服务</p></div><span class="pipeline-app-note">应用不持有统一版本</span></div>
       <div class="pipeline-service-grid">${application.serviceIds.map((serviceId) => pipelineServiceCard(serviceId)).join('')}</div>
-    </section>`).join('');
+    </section>${testPager(currentPage, totalPages, 'pipeline-service-page')}`;
   }
 
   function pipelineServiceCard(serviceId) {
@@ -5902,11 +6284,17 @@ func Next(state State, picked bool) State {
   function pipelineRunHistory(runs) {
     const filtered = runs.filter((run) => (state.pipelineTypeFilter === 'all' || run.type === state.pipelineTypeFilter) && (state.pipelineRunFilter === 'all' || run.status === state.pipelineRunFilter));
     const statuses = [...new Set(runs.map((run) => run.status))];
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const currentPage = Math.min(Math.max(1, state.pipelineRunPage || 1), totalPages);
+    state.pipelineRunPage = currentPage;
+    const pageRuns = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     return `<section class="card"><div class="card-body">
       <div class="pipeline-run-filters"><select class="select" data-action="pipeline-type-filter" aria-label="流水线类型"><option value="all">全部类型</option>${Object.entries(PIPELINE_TYPE_LABEL).map(([value, label]) => `<option value="${value}" ${state.pipelineTypeFilter === value ? 'selected' : ''}>${label}</option>`).join('')}</select><div class="chips">${['all', ...statuses].map((status) => `<button class="chip ${state.pipelineRunFilter === status ? 'active' : ''}" type="button" data-action="pipeline-run-filter" data-filter="${status}">${status === 'all' ? '全部状态' : esc(status)}</button>`).join('')}</div></div>
       <div class="table-wrap"><table class="pipeline-run-table"><thead><tr><th>运行</th><th>服务</th><th>类型</th><th>分支 / Commit</th><th>状态</th><th>触发</th><th>时间</th><th></th></tr></thead><tbody>
-        ${filtered.length ? filtered.map((run) => `<tr class="row-click" data-action="open-pipeline-run" data-id="${run.id}" tabindex="0"><td><b class="cell-id">${esc(run.id)}</b></td><td><span class="tag">${esc(run.serviceId)}</span></td><td>${esc(PIPELINE_TYPE_LABEL[run.type])}</td><td><div class="cell-main"><b>${esc(run.branch)}</b><small>${esc(run.commit)}</small></div></td><td>${pipelineStatusPill(run.status)}</td><td>${esc(run.triggerType)} · ${esc(run.triggeredBy)}</td><td>${esc(run.time)}</td><td>→</td></tr>`).join('') : `<tr><td colspan="8">${emptyTable('当前筛选下没有流水线运行')}</td></tr>`}
+        ${pageRuns.length ? pageRuns.map((run) => `<tr class="row-click" data-action="open-pipeline-run" data-id="${run.id}" tabindex="0"><td><b class="cell-id">${esc(run.id)}</b></td><td><span class="tag">${esc(run.serviceId)}</span></td><td>${esc(PIPELINE_TYPE_LABEL[run.type])}</td><td><div class="cell-main"><b>${esc(run.branch)}</b><small>${esc(run.commit)}</small></div></td><td>${pipelineStatusPill(run.status)}</td><td>${esc(run.triggerType)} · ${esc(run.triggeredBy)}</td><td>${esc(run.time)}</td><td>→</td></tr>`).join('') : `<tr><td colspan="8">${emptyTable('当前筛选下没有流水线运行')}</td></tr>`}
       </tbody></table></div>
+      ${testPager(currentPage, totalPages, 'pipeline-run-page')}
     </div></section>`;
   }
 
@@ -5920,7 +6308,7 @@ func Next(state State, picked bool) State {
     const runs = serviceRuns(serviceId, type);
     return `<div class="service-pipeline-page">
       <button class="task-back" type="button" data-action="back-pipeline-list">← 返回服务流水线</button>
-      ${pageHead(service.name, `${esc(application.name)} · ${esc(meta.repository)} · ${esc(meta.stack)}`, `<button class="btn btn-outline" type="button" data-action="new-mr-run" data-id="${serviceId}">${icon('play', 14)} 触发 MR</button><button class="btn btn-primary" type="button" data-action="new-prod-run" data-id="${serviceId}">${icon('rocket', 14)} 发起 Prod 流水线</button>`)}
+      ${detailHead(service.name, `${esc(application.name)} · ${esc(meta.repository)} · ${esc(meta.stack)}`, `<button class="btn btn-outline" type="button" data-action="new-mr-run" data-id="${serviceId}">${icon('play', 14)} 触发 MR</button><button class="btn btn-primary" type="button" data-action="new-prod-run" data-id="${serviceId}">${icon('rocket', 14)} 发起 Prod 流水线</button>`)}
       <div class="service-version-strip"><div><span>test 环境</span><b>${esc(service.envs.test?.version || '未部署')}</b><small>${esc(service.envs.test?.digest || '—')}</small></div><div><span>prod 环境</span><b>${esc(service.envs.prod?.version || '未部署')}</b><small>${esc(service.envs.prod?.digest || '—')}</small></div><div><span>发布评估</span><b>${meta.changedSinceProd ? (meta.candidateVersion || '待构建') : '无需发布'}</b><small>${meta.changedSinceProd ? (meta.testVerifiedDigest ? `已验证 ${meta.testVerifiedDigest}` : '尚无有效 test 验证') : '自上次 prod 后无代码变更'}</small></div></div>
       <div class="tabs service-pipeline-tabs">${Object.entries(PIPELINE_TYPE_LABEL).map(([value, label]) => `<button class="tab ${type === value ? 'active' : ''}" type="button" data-action="service-pipeline-tab" data-tab="${value}">${label}<span class="tab-count">${serviceRuns(serviceId, value).length}</span></button>`).join('')}</div>
       ${pipelineTemplateCard(serviceId, type)}
@@ -6061,36 +6449,34 @@ func Next(state State, picked bool) State {
     if (['失败', '已回滚', '已取消'].includes(run.status)) actions.push(`<button class="btn btn-outline" type="button" data-action="rerun-pipeline" data-id="${run.id}">${icon('rotate', 14)} 重跑</button>`);
     const digestLabel = run.type === 'mr' ? 'MR 检查' : '镜像 digest';
     const digestValue = run.type === 'mr' ? (run.status === '成功' ? '检查通过' : run.status === '失败' ? '检查未通过' : '检查中') : (run.artifactDigest || '尚未产出');
-    return `<div class="pipeline-run-detail" data-id="${run.id}" data-type="${run.type}">
+
+    const main = `${run.failureSummary ? `<div class="pipeline-failure-banner detail-alert">${icon('alert', 17)}<div><b>失败摘要</b><p>${esc(run.failureSummary)}</p></div></div>` : ''}
+      <section class="card detail-card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态与耗时，点击节点查看运行日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body">${pipelineStepper(run)}</div></section>
+      <section class="card detail-card"><div class="card-head"><div><div class="card-title">事件与审计轨迹</div><div class="card-sub">运行、部署、审批和 Agent 触发按时间记录</div></div></div><div class="card-body"><div class="pipeline-event-list">${run.events.map((event) => `<div class="pipeline-event-row"><time>${esc(event.time)}</time><span class="tag">${esc(event.type)}</span><p>${esc(event.text)}</p></div>`).join('')}</div></div></section>`;
+
+    const rail = `<section class="card detail-card"><div class="card-head"><div class="card-title">制品与追溯</div></div><div class="card-body"><div class="pipeline-meta-list">
+        <div><span>服务 / 应用</span><b>${esc(service.name)} / ${esc(application.name)}</b></div>
+        <div><span>代码仓</span><b>${esc(meta.repository)}</b></div>
+        <div><span>Commit</span><b class="mono">${esc(run.commit)}</b></div>
+        <div><span>${run.type === 'mr' ? '构建策略' : '镜像 digest'}</span><b class="${run.type === 'mr' ? '' : 'mono'}">${run.type === 'mr' ? 'MR 不构建镜像' : esc(run.artifactDigest || '—')}</b></div>
+        <div><span>目标环境</span><b>${run.type === 'mr' ? '无（仅检查）' : run.type === 'test' ? 'test' : 'prod'}</b></div>
+        ${linkedMr ? `<div><span>关联 MR</span><button class="card-link" type="button" data-action="open-pipeline-mr" data-repo="${linkedMr.repoId}" data-id="${linkedMr.id}">${esc(linkedMr.id)} · ${esc(linkedMr.title)} →</button></div>` : ''}
+        ${release ? `<div><span>发布排期</span><button class="card-link" type="button" data-action="open-release" data-id="${release.id}">${esc(release.id)} · ${esc(release.name)} →</button></div><div><span>关联需求</span><b>${esc((release.requirementIds || []).join(' · ') || '—')}</b></div>` : ''}
+      </div></div></section>
+      ${pipelineTypeDetailCard(run)}
+      ${run.approval ? `<section class="card detail-card pipeline-approval-card"><div class="card-head"><div><div class="card-title">生产审批</div><div class="card-sub">审批绑定服务、digest 与发布排期</div></div>${pipelineStatusPill(run.approval.status)}</div><div class="card-body"><div class="pipeline-meta-list"><div><span>所需角色</span><b>${esc(run.approval.requiredRole)}</b></div><div><span>发起人</span><b>${esc(run.approval.initiator)}</b></div><div><span>审批人</span><b>${esc(run.approval.approver || '待审批')}</b></div><div><span>有效期至</span><b>${esc(run.approval.expiresAt)}</b></div></div><p class="pipeline-side-note">项目创建人默认拥有生产审批人角色；发起人具备该角色时可自审。digest 或发布范围变化后需重新审批。</p></div></section>` : ''}
+      <section class="card detail-card pipeline-agent-card"><div class="card-head"><div><div class="card-title">Agent 流水线监视</div><div class="card-sub">失败阶段自动触发排查与修复</div></div>${icon('bot', 17)}</div><div class="card-body">${task ? `<div class="pipeline-agent-task"><div class="flex">${pill(task.status)}<span class="tag">${esc(task.type)}</span></div><b>${esc(task.title)}</b><p><strong>根因 / 进展：</strong>${esc(task.summary)}</p><small>${esc(run.id)} · ${esc(run.stages.find((stage) => stage.status === '失败')?.name || task.stageName || '失败阶段')} · 第 ${task.attempt || 1} 次尝试 · 单次 15 分钟 · 不限 token</small><button class="btn btn-outline btn-sm" type="button" data-action="open-task-page" data-id="${task.id}">查看 Agent 修复任务 →</button></div>` : `<div class="pipeline-agent-idle"><b>${run.failureSummary ? '未创建修复任务' : '正在监听全部阶段'}</b><p>${run.failureSummary ? esc(run.failureSummary) : '发生失败或超时后自动创建「流水线修复」任务；同一失败特征不会重复创建。'}</p><small>单次 15 分钟 · 不限 token · 同一失败最多 2 次 · Agent 无 prod 凭据。</small></div>`}</div></section>`;
+
+    return `<div class="pipeline-run-detail detail-page" data-id="${run.id}" data-type="${run.type}">
       <button class="task-back" type="button" data-action="back-service-pipeline" data-id="${run.serviceId}" data-type="${run.type}">← 返回 ${esc(run.serviceId)} · ${PIPELINE_TYPE_LABEL[run.type]}</button>
-      ${pageHead(`${PIPELINE_TYPE_LABEL[run.type]} · ${run.id}`, `${esc(application.name)} / ${esc(service.name)} · ${esc(run.branch)} · ${esc(run.commit)}`, actions.join(''))}
-      <div class="pipeline-run-summary">
-        <div><span>运行状态</span>${pipelineStatusPill(run.status)}<small>${esc(run.duration)} · ${esc(run.time)}</small></div>
-        <div><span>触发方式</span><b>${esc(run.triggerType)}</b><small>${esc(run.triggeredBy)}</small></div>
-        <div><span>服务负责人</span><b>${esc(meta.owner)}</b><small>${esc(meta.repository)}</small></div>
-        <div><span>${digestLabel}</span><b class="mono">${esc(digestValue)}</b><small>${run.type === 'mr' ? 'MR 不构建镜像，合入后由 Test 流水线构建' : '同一 digest 从 test 晋升 prod'}</small></div>
-      </div>
-      ${run.failureSummary ? `<div class="pipeline-failure-banner">${icon('alert', 17)}<div><b>失败摘要</b><p>${esc(run.failureSummary)}</p></div></div>` : ''}
-      <div class="pipeline-detail-grid">
-        <div class="pipeline-detail-main">
-          <section class="card"><div class="card-head"><div><div class="card-title">阶段时间线</div><div class="card-sub">每个节点独立记录状态与耗时，点击节点查看运行日志</div></div><span class="agent-watch-badge">${icon('bot', 12)} Agent 观察中</span></div><div class="card-body">${pipelineStepper(run)}</div></section>
-          <section class="card"><div class="card-head"><div><div class="card-title">事件与审计轨迹</div><div class="card-sub">运行、部署、审批和 Agent 触发按时间记录</div></div></div><div class="card-body"><div class="pipeline-event-list">${run.events.map((event) => `<div class="pipeline-event-row"><time>${esc(event.time)}</time><span class="tag">${esc(event.type)}</span><p>${esc(event.text)}</p></div>`).join('')}</div></div></section>
-        </div>
-        <aside class="pipeline-detail-side">
-          <section class="card"><div class="card-head"><div class="card-title">制品与追溯</div></div><div class="card-body"><div class="pipeline-meta-list">
-            <div><span>服务 / 应用</span><b>${esc(service.name)} / ${esc(application.name)}</b></div>
-            <div><span>代码仓</span><b>${esc(meta.repository)}</b></div>
-            <div><span>Commit</span><b class="mono">${esc(run.commit)}</b></div>
-            <div><span>${run.type === 'mr' ? '构建策略' : '镜像 digest'}</span><b class="${run.type === 'mr' ? '' : 'mono'}">${run.type === 'mr' ? 'MR 不构建镜像' : esc(run.artifactDigest || '—')}</b></div>
-            <div><span>目标环境</span><b>${run.type === 'mr' ? '无（仅检查）' : run.type === 'test' ? 'test' : 'prod'}</b></div>
-            ${linkedMr ? `<div><span>关联 MR</span><button class="card-link" type="button" data-action="open-pipeline-mr" data-repo="${linkedMr.repoId}" data-id="${linkedMr.id}">${esc(linkedMr.id)} · ${esc(linkedMr.title)} →</button></div>` : ''}
-            ${release ? `<div><span>发布排期</span><button class="card-link" type="button" data-action="open-release" data-id="${release.id}">${esc(release.id)} · ${esc(release.name)} →</button></div><div><span>关联需求</span><b>${esc((release.requirementIds || []).join(' · ') || '—')}</b></div>` : ''}
-          </div></div></section>
-          ${pipelineTypeDetailCard(run)}
-          ${run.approval ? `<section class="card pipeline-approval-card"><div class="card-head"><div><div class="card-title">生产审批</div><div class="card-sub">审批绑定服务、digest 与发布排期</div></div>${pipelineStatusPill(run.approval.status)}</div><div class="card-body"><div class="pipeline-meta-list"><div><span>所需角色</span><b>${esc(run.approval.requiredRole)}</b></div><div><span>发起人</span><b>${esc(run.approval.initiator)}</b></div><div><span>审批人</span><b>${esc(run.approval.approver || '待审批')}</b></div><div><span>有效期至</span><b>${esc(run.approval.expiresAt)}</b></div></div><p class="pipeline-side-note">项目创建人默认拥有生产审批人角色；发起人具备该角色时可自审。digest 或发布范围变化后需重新审批。</p></div></section>` : ''}
-          <section class="card pipeline-agent-card"><div class="card-head"><div><div class="card-title">Agent 流水线监视</div><div class="card-sub">失败阶段自动触发排查与修复</div></div>${icon('bot', 17)}</div><div class="card-body">${task ? `<div class="pipeline-agent-task"><div class="flex">${pill(task.status)}<span class="tag">${esc(task.type)}</span></div><b>${esc(task.title)}</b><p><strong>根因 / 进展：</strong>${esc(task.summary)}</p><small>${esc(run.id)} · ${esc(run.stages.find((stage) => stage.status === '失败')?.name || task.stageName || '失败阶段')} · 第 ${task.attempt || 1} 次尝试 · 单次 15 分钟 · 不限 token</small><button class="btn btn-outline btn-sm" type="button" data-action="open-task-page" data-id="${task.id}">查看 Agent 修复任务 →</button></div>` : `<div class="pipeline-agent-idle"><b>${run.failureSummary ? '未创建修复任务' : '正在监听全部阶段'}</b><p>${run.failureSummary ? esc(run.failureSummary) : '发生失败或超时后自动创建「流水线修复」任务；同一失败特征不会重复创建。'}</p><small>单次 15 分钟 · 不限 token · 同一失败最多 2 次 · Agent 无 prod 凭据。</small></div>`}</div></section>
-        </aside>
-      </div>
+      ${detailHead(`${PIPELINE_TYPE_LABEL[run.type]} · ${run.id}`, `${esc(application.name)} / ${esc(service.name)} · ${esc(run.branch)} · ${esc(run.commit)}`, actions.join(''))}
+      ${detailSummary([
+        { label: '运行状态', value: pipelineStatusPill(run.status), meta: `${esc(run.duration)} · ${esc(run.time)}` },
+        { label: '触发方式', value: esc(run.triggerType), meta: esc(run.triggeredBy) },
+        { label: '服务负责人', value: esc(meta.owner), meta: esc(meta.repository) },
+        { label: digestLabel, value: `<b class="mono">${esc(digestValue)}</b>`, meta: run.type === 'mr' ? 'MR 不构建镜像，合入后由 Test 流水线构建' : '同一 digest 从 test 晋升 prod' }
+      ])}
+      ${detailWorkspace(main, rail)}
     </div>`;
   }
 
@@ -6112,12 +6498,10 @@ func Next(state State, picked bool) State {
     const healthy = visible.filter((app) => app.envs[state.env].status === '健康').length;
     const podCount = visible.reduce((sum, app) => sum + parseInt(app.envs[state.env].pods.split('/')[0], 10), 0);
     return `
-      ${pageHead('应用运行', `项目：${esc(currentProject().name)} · 统一域名与 test/prod 环境`, `
-        <div class="segmented">
+      ${listToolbar(`<div class="segmented">
           <button class="${state.env === 'test' ? 'active' : ''}" type="button" data-action="env-switch" data-env="test">test</button>
           <button class="${state.env === 'prod' ? 'active' : ''}" type="button" data-action="env-switch" data-env="prod">prod</button>
-        </div>
-        <button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新应用状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
+        </div>`, `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新应用状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
       <div class="kpi-grid">
         ${kpi('应用数', String(visible.length), `${state.env} 环境`, { icon: 'cube', hero: true })}
         ${kpi('健康应用', `${healthy}/${visible.length}`, healthy === visible.length ? '全部健康' : '存在降级', { icon: 'check' })}
@@ -6177,6 +6561,11 @@ func Next(state State, picked bool) State {
       if (query && !`${task.id} ${task.title} ${task.owner || ''}`.toLowerCase().includes(query)) return false;
       return true;
     }).sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const currentPage = Math.min(Math.max(1, state.tracePage || 1), totalPages);
+    state.tracePage = currentPage;
+    const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     const running = all.filter((task) => task.status === '运行中').length;
     const failed = all.filter((task) => task.status === '失败').length;
     const waiting = all.filter((task) => ['待审批', '待确认'].includes(task.status)).length;
@@ -6184,12 +6573,12 @@ func Next(state State, picked bool) State {
     const agentOptions = ['all', ...new Set(all.map((task) => taskType(task)))];
     const statusOptions = ['all', '运行中', '待审批', '待确认', '排队中', '成功', '失败'];
     return `
-      <div class="kpi-grid">
-        ${kpi('运行中', String(running), '全部项目', { icon: 'refresh' })}
-        ${kpi('失败', String(failed), '需要处理', { icon: 'alert' })}
-        ${kpi('待人工', String(waiting), '审批 / 确认', { icon: 'users' })}
-        ${kpi('累计成本', traceMoney(totalCost), 'LLM token 费用', { icon: 'chart' })}
-      </div>
+      ${summaryStrip([
+        { label: '运行中', value: String(running), meta: '全部项目' },
+        { label: '失败', value: String(failed), meta: '需要处理' },
+        { label: '待人工', value: String(waiting), meta: '审批 / 确认' },
+        { label: '累计成本', value: traceMoney(totalCost), meta: 'LLM token 费用' }
+      ])}
       <section class="card">
         <div class="card-body" style="padding-bottom:12px;">
           <div class="trace-list-filters">
@@ -6208,7 +6597,7 @@ func Next(state State, picked bool) State {
           <div class="table-wrap"><table>
             <thead><tr><th>任务</th><th>项目</th><th>Agent</th><th>状态</th><th>当前步骤</th><th>耗时</th><th>Token / 成本</th><th>失败分类</th><th>更新</th><th></th></tr></thead>
             <tbody>
-              ${rows.length ? rows.map((task) => {
+              ${pageRows.length ? pageRows.map((task) => {
                 const trace = buildTaskTrace(task);
                 return `<tr class="row-click" data-action="open-trace" data-id="${task.id}" tabindex="0">
                   <td><div class="cap-name"><b>${esc(task.title)}</b><small>${esc(task.id)} · ${esc(task.owner || '未分配')}</small></div></td>
@@ -6225,6 +6614,7 @@ func Next(state State, picked bool) State {
               }).join('') : `<tr><td colspan="10">${emptyTable('没有匹配的执行记录')}</td></tr>`}
             </tbody>
           </table></div>
+          ${testPager(currentPage, totalPages, 'trace-page')}
         </div>
       </section>`;
   }
@@ -6236,22 +6626,27 @@ func Next(state State, picked bool) State {
     const alerts = ALERTS.filter((alert) => state.obsProject === 'all' || alert.projectId === state.obsProject);
     const tabs = obsTabs();
     if (state.obsTab === 'traces') {
-      return `${pageHead('可观测', 'Agent 执行记录 · 全部项目 · 点击任意任务下钻', '')}${tabs}${renderTraceList()}`;
+      return `<div class="observability-page"><h1 class="sr-only">可观测</h1>${tabs}<div class="trace-list-body">${renderTraceList()}</div></div>`;
     }
-    return `
-      ${pageHead('可观测', `平台与项目视图 · 指标、日志、链路与 LLM 观测`, `
-        <div class="segmented">${[{ id: '1h', label: '近 1 小时' }, { id: '24h', label: '24 小时' }, { id: '7d', label: '7 天' }].map((item) => `<button class="${state.timeRange === item.id ? 'active' : ''}" type="button" data-action="time-range" data-range="${item.id}">${item.label}</button>`).join('')}</div>
-        <select class="select" style="width:auto;min-width:140px;" data-action="obs-project" aria-label="项目筛选">
+    return `<div class="observability-page">
+      <h1 class="sr-only">可观测</h1>
+      ${tabs}
+      ${listToolbar(`<div class="segmented">${[{ id: '1h', label: '近 1 小时' }, { id: '24h', label: '24 小时' }, { id: '7d', label: '7 天' }].map((item) => `<button class="${state.timeRange === item.id ? 'active' : ''}" type="button" data-action="time-range" data-range="${item.id}">${item.label}</button>`).join('')}</div>`, `<select class="select" style="width:auto;min-width:140px;" data-action="obs-project" aria-label="项目筛选">
           <option value="all" ${state.obsProject === 'all' ? 'selected' : ''}>全部项目</option>
           ${PROJECTS.map((project) => `<option value="${project.id}" ${state.obsProject === project.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}
         </select>`)}
-      ${tabs}
-      <div class="kpi-grid">
-        ${kpi('平台可用性', '99.96%', '<span class="kpi-delta up">SLO 99.5%</span> 本月', { icon: 'check', hero: true })}
-        ${kpi('API p95', '218ms', '<span class="kpi-delta up">↓ 12ms</span> 较昨日', { icon: 'chart' })}
-        ${kpi('Agent 成功率', '96.2%', '<span class="kpi-delta up">↑ 1.4%</span> 近 7 天', { icon: 'bot' })}
-        ${kpi('本周发布', '5', '4 成功 · 1 部分失败', { icon: 'rocket' })}
+      ${summaryStrip([
+        { label: '平台可用性', value: '99.96%', meta: '<span class="kpi-delta up">SLO 99.5%</span> 本月' },
+        { label: 'API p95', value: '218ms', meta: '<span class="kpi-delta up">↓ 12ms</span> 较昨日' },
+        { label: 'Agent 成功率', value: '96.2%', meta: '<span class="kpi-delta up">↑ 1.4%</span> 近 7 天' },
+        { label: '本周发布', value: '5', meta: '4 成功 · 1 部分失败' }
+      ])}
+      <div class="tabs obs-subtabs">
+        <button class="tab ${state.obsView === 'delivery' ? 'active' : ''}" type="button" role="tab" aria-selected="${state.obsView === 'delivery'}" data-action="obs-view" data-view="delivery">交付概览</button>
+        <button class="tab ${state.obsView === 'quality' ? 'active' : ''}" type="button" role="tab" aria-selected="${state.obsView === 'quality'}" data-action="obs-view" data-view="quality">质量与成本</button>
       </div>
+      <div class="obs-overview-body">
+      ${state.obsView === 'delivery' ? `
       <div class="grid grid-main" style="margin-bottom:16px;">
         ${card('交付趋势', `需求 / 任务 / 发布 · ${state.timeRange}`, barChart(metrics.delivery, metrics.labels), '<span class="chart-legend"><span><span class="legend-dot" style="background:var(--primary);"></span>交付</span></span>')}
         <section class="card">
@@ -6267,6 +6662,8 @@ func Next(state State, picked bool) State {
           </div>
         </section>
       </div>
+      ` : ''}
+      ${state.obsView === 'quality' ? `
       <div class="grid grid-3">
         ${card('Agent 成功率', '近 7 天任务质量', lineChart(metrics.agent, metrics.labels, '#175cd3'), '<span class="card-link">SLO 95%</span>')}
         ${card('LLM Token 消耗', '单位：百万 token', barChart(metrics.tokens, metrics.labels, { soft: true }), '<span class="card-link">成本 ¥126.40</span>')}
@@ -6295,7 +6692,9 @@ func Next(state State, picked bool) State {
           </div>
         </div>
       </section>
-    `;
+      ` : ''}
+      </div>
+    </div>`;
   }
 
   /* ---------------- pages: API catalog ---------------- */
@@ -6485,23 +6884,34 @@ func Next(state State, picked bool) State {
   function apiGroupedTables(endpoints, services) {
     if (!services.length) return `<section class="card"><div class="card-body">${emptyTable('当前项目还没有 API 服务。')}</div></section>`;
     const applications = projectApplications(state.projectId);
-    const groups = applications.map((application) => {
-      const rows = services.filter((service) => serviceApplication(service.id)?.id === application.id).map((service) => {
+    const rows = [];
+    applications.forEach((application) => {
+      services.filter((service) => serviceApplication(service.id)?.id === application.id).forEach((service) => {
         const contract = apiContractFor(service.id);
         const items = endpoints.filter((endpoint) => endpoint.serviceId === service.id);
-        if (!contract) return { service, contract: null, items: [] };
-        return items.length ? { service, contract, items } : null;
-      }).filter(Boolean);
-      return rows.length ? { application, rows } : null;
-    }).filter(Boolean);
-    if (!groups.length) return `<section class="card"><div class="card-body">${emptyTable('没有匹配的接口，请调整筛选条件。')}</div></section>`;
-    return groups.map(({ application, rows }) => `<section class="api-app-group">
-      <div class="api-app-head"><b>${esc(application.name)}</b><span>${rows.length} 个服务</span>${application.description ? `<span class="api-app-desc">${esc(application.description)}</span>` : ''}</div>
-      ${rows.map(({ service, contract, items }) => {
-      if (!contract) return apiMissingServiceCard(service, application);
-      const status = apiServiceStatus(contract.serviceId);
-      const removedCount = items.filter((endpoint) => endpoint.removedRev).length;
-      return `<section class="card api-service-card">
+        rows.push({ application, service, contract, items });
+      });
+    });
+    if (!rows.length) return `<section class="card"><div class="card-body">${emptyTable('没有匹配的接口，请调整筛选条件。')}</div></section>`;
+    const totalPages = Math.max(1, rows.length);
+    const currentPage = Math.min(Math.max(1, state.apiServicePage || 1), totalPages);
+    state.apiServicePage = currentPage;
+    const { application, service, contract, items } = rows[currentPage - 1];
+    const servicePager = totalPages > 1 ? `<span class="api-service-pager"><button class="page-btn" type="button" data-action="api-service-page" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>上一服务</button><button class="page-btn" type="button" data-action="api-service-page" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>下一服务</button></span>` : '';
+    const appHead = `<div class="api-app-head"><b>${esc(application.name)}</b><span>第 ${currentPage} / ${totalPages} 个服务</span>${application.description ? `<span class="api-app-desc">${esc(application.description)}</span>` : ''}${servicePager}</div>`;
+    if (!contract) {
+      return `<section class="api-app-group">${appHead}${apiMissingServiceCard(service, application)}</section>`;
+    }
+    const status = apiServiceStatus(contract.serviceId);
+    const removedCount = items.filter((endpoint) => endpoint.removedRev).length;
+    const pageSize = 4;
+    const endpointTotalPages = Math.max(1, Math.ceil(items.length / pageSize));
+    const endpointPage = Math.min(Math.max(1, state.apiEndpointPage || 1), endpointTotalPages);
+    state.apiEndpointPage = endpointPage;
+    const pageItems = items.slice((endpointPage - 1) * pageSize, endpointPage * pageSize);
+    return `<section class="api-app-group">
+      ${appHead}
+      <section class="card api-service-card">
         <div class="api-service-head">
           <span class="icon-tile">${icon('plug', 16)}</span>
           <div style="min-width:0;">
@@ -6516,11 +6926,11 @@ func Next(state State, picked bool) State {
         </div>
         <div class="table-wrap flush"><table>
           <thead><tr><th>方法与路径</th><th>摘要</th><th>环境状态</th><th>最近变更</th><th>关联需求</th><th></th></tr></thead>
-          <tbody>${items.map((endpoint) => apiRow(endpoint)).join('')}</tbody>
+          <tbody>${pageItems.map((endpoint) => apiRow(endpoint)).join('')}</tbody>
         </table></div>
-      </section>`;
-      }).join('')}
-    </section>`).join('');
+        ${testPager(endpointPage, endpointTotalPages, 'api-endpoint-page')}
+      </section>
+    </section>`;
   }
 
   function renderApis() {
@@ -6543,25 +6953,24 @@ func Next(state State, picked bool) State {
     const warnings = contracts.filter((contract) => contract.status !== 'ok');
     const missing = Math.max(0, coverage.expected - coverage.covered);
     const coverageMeta = !coverage.expected ? '项目内还没有 API 服务' : missing ? `${missing} 个 API 服务契约缺失` : coverage.frontend.length ? `${coverage.frontend.length} 个前端服务不适用` : '全部 API 服务已接入';
-    const tabs = apiTabs();
-    const head = pageHead('API 目录', `项目：${esc(project.name)} · 契约来自各服务仓库 server/openapi.yaml · 只读`, apiHeaderBadge(contracts));
+    const tabs = tabsWithActions(apiTabs(), apiHeaderBadge(contracts));
     const warningAlerts = warnings.map((contract) => `<div class="api-contract-alert">
       <span class="api-contract-alert-icon">${icon('alert', 14)}</span>
       <div><b>${esc(contract.serviceId)} 契约异常</b><span>${esc(contract.note)}</span></div>
       <button class="btn btn-ghost btn-sm" type="button" data-action="toast" data-msg="演示环境：将打开 Gitea 中的 ${esc(contract.openapiPath)}">查看契约文件 ${icon('external', 12)}</button>
     </div>`).join('');
-    if (isApiChangesRoute()) return `${head}${tabs}${warningAlerts}${renderApiChangeList()}`;
-    return `${head}${tabs}
-      <div class="kpi-grid">
-        ${kpi('有效接口', String(coverage.totalEndpoints), `当前契约 · ${all.filter((item) => item.removedRev).length} 个已下线历史`, { icon: 'plug', hero: true })}
-        ${kpi('服务覆盖', `${coverage.covered}/${coverage.expected}`, coverageMeta, { icon: 'server' })}
-        ${kpi('本迭代变更', String(iterationChanges.length), `${esc(currentIteration().name)} · 新增 / 修改 / 删除`, { icon: 'refresh' })}
-        ${kpi('破坏性变更', String(breaking), breaking ? '<span class="pill danger">需评审</span>' : '无破坏性变更', { icon: 'alert' })}
-      </div>
+    if (isApiChangesRoute()) return `<div class="api-page"><h1 class="sr-only">API 目录</h1>${tabs}${warningAlerts}${renderApiChangeList()}</div>`;
+    return `<div class="api-page"><h1 class="sr-only">API 目录</h1>${tabs}<div class="api-page-body">
+      ${summaryStrip([
+        { label: '有效接口', value: String(coverage.totalEndpoints), meta: `当前契约 · ${all.filter((item) => item.removedRev).length} 个已下线历史` },
+        { label: '服务覆盖', value: `${coverage.covered}/${coverage.expected}`, meta: coverageMeta },
+        { label: '本迭代变更', value: String(iterationChanges.length), meta: `${esc(currentIteration().name)} · 新增 / 修改 / 删除` },
+        { label: '破坏性变更', value: String(breaking), meta: breaking ? '<span class="pill danger">需评审</span>' : '无破坏性变更' }
+      ])}
       ${warningAlerts}
       ${apiFilterBar(coverage.services, filtered.length)}
       ${apiGroupedTables(filtered, coverage.services)}
-    `;
+    </div></div>`;
   }
 
   function renderApiChangeList() {
@@ -6579,6 +6988,11 @@ func Next(state State, picked bool) State {
       if (query && !`${change.method} ${change.path} ${change.summary} ${change.mrId || ''}`.toLowerCase().includes(query)) return false;
       return true;
     }).sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+    const pageSize = 6;
+    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const currentPage = Math.min(Math.max(1, state.apiChangePage || 1), totalPages);
+    state.apiChangePage = currentPage;
+    const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     const apps = projectApplications(project.id);
     return `<div class="api-toolbar">
       <input id="api-change-search" class="input" value="${esc(state.apiChangeSearch)}" placeholder="搜索路径、摘要或 MR..." data-action="api-change-search" aria-label="搜索契约变更">
@@ -6606,7 +7020,7 @@ func Next(state State, picked bool) State {
         <div class="table-wrap flush"><table>
           <thead><tr><th>时间</th><th>变更</th><th>类型</th><th>破坏性</th><th>应用 / 服务</th><th>MR</th><th>关联需求</th><th></th></tr></thead>
           <tbody>
-            ${rows.length ? rows.map((change) => {
+            ${pageRows.length ? pageRows.map((change) => {
               const contract = apiContractFor(change.serviceId);
               const application = APPLICATIONS.find((item) => item.id === change.appId);
               const requirement = change.requirementId ? requirementById(change.requirementId) : null;
@@ -6624,6 +7038,7 @@ func Next(state State, picked bool) State {
             }).join('') : `<tr><td colspan="8">${emptyTable('没有匹配的契约变更，请调整筛选条件。')}</td></tr>`}
           </tbody>
         </table></div>
+        ${testPager(currentPage, totalPages, 'api-change-page')}
       </div>
     </section>`;
   }
@@ -6633,50 +7048,34 @@ func Next(state State, picked bool) State {
   }
 
   function apiParamsCard(endpoint) {
-    if (!endpoint.params.length) return card('参数', '路径 / 查询 / 请求头', '<div class="empty-table">该接口没有路径或查询参数。</div>');
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">参数</div><div class="card-sub">路径 / 查询 / 请求头</div></div></div>
-      <div class="card-body"><div class="table-wrap flush"><table>
-        <thead><tr><th>位置</th><th>名称</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-        <tbody>${endpoint.params.map((param) => `<tr><td>${esc(param.in)}</td><td class="api-code">${esc(param.name)}</td><td>${esc(param.type)}</td><td>${param.required ? '<span class="pill warning">必填</span>' : '<span class="muted">可选</span>'}</td><td>${esc(param.desc)}</td></tr>`).join('')}</tbody>
-      </table></div></div>
-    </section>`;
+    if (!endpoint.params.length) return detailCard('参数', '路径 / 查询 / 请求头', detailEmpty('该接口没有路径或查询参数。'));
+    return detailCard('参数', '路径 / 查询 / 请求头', `<div class="table-wrap flush"><table>
+      <thead><tr><th>位置</th><th>名称</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+      <tbody>${endpoint.params.map((param) => `<tr><td>${esc(param.in)}</td><td class="api-code">${esc(param.name)}</td><td>${esc(param.type)}</td><td>${param.required ? '<span class="pill warning">必填</span>' : '<span class="muted">可选</span>'}</td><td>${esc(param.desc)}</td></tr>`).join('')}</tbody>
+    </table></div>`);
   }
 
   function apiBodyCard(endpoint) {
-    if (!endpoint.requestBody) return card('请求体', '无请求体', '<div class="empty-table">该接口没有请求体。</div>');
+    if (!endpoint.requestBody) return detailCard('请求体', '无请求体', detailEmpty('该接口没有请求体。'));
     const body = endpoint.requestBody;
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">请求体</div><div class="card-sub">${esc(body.contentType || 'application/json')} · ${body.required ? '必填' : '可选'}</div></div></div>
-      <div class="card-body">${apiJsonBlock('JSON Schema', body.schema)}${body.example ? apiJsonBlock('示例', body.example, 'terminal') : ''}</div>
-    </section>`;
+    return detailCard('请求体', `${esc(body.contentType || 'application/json')} · ${body.required ? '必填' : '可选'}`, `${detailCodeBlock('api-body-schema', 'JSON Schema', body.schema, true)}${body.example ? detailCodeBlock('api-body-example', '示例', body.example, false) : ''}`);
   }
 
   function apiResponsesCard(endpoint) {
     const responses = endpoint.responses.length ? endpoint.responses : [{ status: 200, desc: 'OK' }];
     const first = responses[0];
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">响应</div><div class="card-sub">状态码、Schema 与示例</div></div></div>
-      <div class="card-body">
-        <div class="table-wrap flush"><table>
-          <thead><tr><th>状态码</th><th>说明</th></tr></thead>
-          <tbody>${responses.map((response) => `<tr><td><span class="api-code">${response.status}</span></td><td>${esc(response.desc || '')}</td></tr>`).join('')}</tbody>
-        </table></div>
-        ${first.schema ? apiJsonBlock('响应 Schema', first.schema) : ''}
-        ${first.example ? apiJsonBlock('响应示例', first.example, 'terminal') : ''}
-      </div>
-    </section>`;
+    return detailCard('响应', '状态码、Schema 与示例', `<div class="table-wrap flush"><table>
+      <thead><tr><th>状态码</th><th>说明</th></tr></thead>
+      <tbody>${responses.map((response) => `<tr><td><span class="api-code">${response.status}</span></td><td>${esc(response.desc || '')}</td></tr>`).join('')}</tbody>
+    </table></div>${first.schema ? detailCodeBlock('api-response-schema', '响应 Schema', first.schema, true) : ''}${first.example ? detailCodeBlock('api-response-example', '响应示例', first.example, false) : ''}`);
   }
 
   function apiErrorsCard(endpoint) {
-    if (!endpoint.errors.length) return card('错误码', '统一错误模型', '<div class="empty-table">该接口没有声明额外错误码。</div>');
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">错误码</div><div class="card-sub">统一错误模型 · code / message / traceId</div></div></div>
-      <div class="card-body"><div class="table-wrap flush"><table>
-        <thead><tr><th>状态码</th><th>错误码</th><th>说明</th></tr></thead>
-        <tbody>${endpoint.errors.map((error) => `<tr><td><span class="api-code">${error.status}</span></td><td><span class="api-code">${esc(error.code)}</span></td><td>${esc(error.desc)}</td></tr>`).join('')}</tbody>
-      </table></div></div>
-    </section>`;
+    if (!endpoint.errors.length) return detailCard('错误码', '统一错误模型', detailEmpty('该接口没有声明额外错误码。'));
+    return detailCard('错误码', '统一错误模型 · code / message / traceId', `<div class="table-wrap flush"><table>
+      <thead><tr><th>状态码</th><th>错误码</th><th>说明</th></tr></thead>
+      <tbody>${endpoint.errors.map((error) => `<tr><td><span class="api-code">${error.status}</span></td><td><span class="api-code">${esc(error.code)}</span></td><td>${esc(error.desc)}</td></tr>`).join('')}</tbody>
+    </table></div>`);
   }
 
   function apiRelationsCard(endpoint) {
@@ -6687,74 +7086,75 @@ func Next(state State, picked bool) State {
     const contract = apiContractFor(endpoint.serviceId);
     const iterationId = changes[0]?.iterationId || state.iterationId;
     const iteration = iterationById(iterationId);
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">关联交付</div><div class="card-sub">需求、MR、Agent 任务与迭代</div></div></div>
-      <div class="card-body api-rel-groups">
-        <div class="api-rel-group"><div class="meta-label">需求</div><div class="api-rel-list">${requirementIds.length ? requirementIds.map((id) => {
-          const requirement = requirementById(id);
-          return `<button class="api-rel-chip" type="button" data-action="open-req" data-id="${esc(id)}">${esc(id)}${requirement ? ` · ${esc(requirement.title)}` : ''}</button>`;
-        }).join('') : '<span class="muted">—</span>'}</div></div>
-        <div class="api-rel-group"><div class="meta-label">合并请求</div><div class="api-rel-list">${mrIds.length ? mrIds.map((id) => {
-          const mr = MRS.find((item) => item.id === id);
-          return mr ? `<button class="api-rel-chip" type="button" data-action="open-mr-page" data-repo="${esc(mr.repoId)}" data-id="${esc(id)}">${esc(id)} · ${esc(mr.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
-        }).join('') : '<span class="muted">—</span>'}</div></div>
-        <div class="api-rel-group"><div class="meta-label">Agent 任务</div><div class="api-rel-list">${taskIds.length ? taskIds.map((id) => {
-          const task = taskById(id);
-          return task ? `<button class="api-rel-chip" type="button" data-action="open-task-page" data-id="${esc(id)}">${esc(id)} · ${esc(task.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
-        }).join('') : '<span class="muted">—</span>'}</div></div>
-        <div class="api-rel-group"><div class="meta-label">迭代</div><div class="api-rel-value">${iteration ? esc(iteration.name) : '—'}${contract ? ` · 契约 rev ${contract.integrationRev}` : ''}</div></div>
+    return detailCard('关联交付', '需求、MR、Agent 任务与迭代', `<div class="api-rel-groups">
+      <div class="api-rel-group"><div class="meta-label">需求</div><div class="api-rel-list">${requirementIds.length ? requirementIds.map((id) => {
+        const requirement = requirementById(id);
+        return `<button class="api-rel-chip" type="button" data-action="open-req" data-id="${esc(id)}">${esc(id)}${requirement ? ` · ${esc(requirement.title)}` : ''}</button>`;
+      }).join('') : '<span class="muted">—</span>'}</div></div>
+      <div class="api-rel-group"><div class="meta-label">合并请求</div><div class="api-rel-list">${mrIds.length ? mrIds.map((id) => {
+        const mr = MRS.find((item) => item.id === id);
+        return mr ? `<button class="api-rel-chip" type="button" data-action="open-mr-page" data-repo="${esc(mr.repoId)}" data-id="${esc(id)}">${esc(id)} · ${esc(mr.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
+      }).join('') : '<span class="muted">—</span>'}</div></div>
+      <div class="api-rel-group"><div class="meta-label">Agent 任务</div><div class="api-rel-list">${taskIds.length ? taskIds.map((id) => {
+        const task = taskById(id);
+        return task ? `<button class="api-rel-chip" type="button" data-action="open-task-page" data-id="${esc(id)}">${esc(id)} · ${esc(task.title)}</button>` : `<span class="tag">${esc(id)}</span>`;
+      }).join('') : '<span class="muted">—</span>'}</div></div>
+      <div class="api-rel-group"><div class="meta-label">迭代</div><div class="api-rel-value">${iteration ? esc(iteration.name) : '—'}${contract ? ` · 契约 rev ${contract.integrationRev}` : ''}</div></div>
+    </div>`);
+  }
+
+  function apiChangeTimeline(changes) {
+    if (!changes.length) return '<div class="empty-table">该接口还没有契约变更记录。</div>';
+    return `<div class="timeline api-change-timeline">${changes.map((change) => `<div class="timeline-item ${change.breaking ? 'failed' : 'done'}">
+      <span class="timeline-dot"></span>
+      <div class="timeline-content">
+        <b>${apiChangeTypePill(change.type)} ${esc(change.summary)} ${apiChangeBreakingTag(change)}</b>
+        <small>${esc(change.at)} · rev ${change.rev} · ${change.mrId ? `MR ${esc(change.mrId)}` : '契约导入'} · ${change.requirementId ? esc(change.requirementId) : '无关联需求'}</small>
+        ${(change.details || []).map((detail) => `<div class="api-diff-row"><span class="api-diff-label">${esc(detail.label)}</span><code>${esc(detail.before)}</code><span class="api-diff-arrow">→</span><code>${esc(detail.after)}</code>${detail.breaking ? '<span class="api-change-badge breaking">破坏性</span>' : ''}</div>`).join('')}
       </div>
-    </section>`;
+    </div>`).join('')}</div>`;
   }
 
   function apiChangeHistoryCard(endpoint) {
     const changes = apiChangesFor(endpoint.id);
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">变更历史</div><div class="card-sub">接口级契约快照差异 · 只读</div></div><div class="card-actions"><span class="tag">${changes.length} 次变更</span></div></div>
-      <div class="card-body">${changes.length ? `<div class="timeline api-change-timeline">${changes.map((change) => `<div class="timeline-item ${change.breaking ? 'failed' : 'done'}">
-        <span class="timeline-dot"></span>
-        <div class="timeline-content">
-          <b>${apiChangeTypePill(change.type)} ${esc(change.summary)} ${apiChangeBreakingTag(change)}</b>
-          <small>${esc(change.at)} · rev ${change.rev} · ${change.mrId ? `MR ${esc(change.mrId)}` : '契约导入'} · ${change.requirementId ? esc(change.requirementId) : '无关联需求'}</small>
-          ${(change.details || []).map((detail) => `<div class="api-diff-row"><span class="api-diff-label">${esc(detail.label)}</span><code>${esc(detail.before)}</code><span class="api-diff-arrow">→</span><code>${esc(detail.after)}</code>${detail.breaking ? '<span class="api-change-badge breaking">破坏性</span>' : ''}</div>`).join('')}
-        </div>
-      </div>`).join('')}</div>` : '<div class="empty-table">该接口还没有契约变更记录。</div>'}</div>
-    </section>`;
+    return detailCard('变更历史', '接口级契约快照差异 · 只读', `${apiChangeTimeline(changes.slice(0, 3))}${changes.length > 3 ? `<div style="margin-top:8px;"><button class="card-link" type="button" data-action="open-api-change-drawer" data-id="${esc(endpoint.id)}">查看全部 ${changes.length} 条 →</button></div>` : ''}`, `<span class="tag">${changes.length} 次</span>`);
   }
 
-  function apiEnvRow(env, contract, endpoint) {
+  function apiEnvLine(env, contract, endpoint) {
     const rev = env === 'test' ? contract.testRev : contract.prodRev;
-    const commit = env === 'test' ? contract.testCommit : contract.prodCommit;
     const deployedAt = env === 'test' ? contract.testDeployedAt : contract.prodDeployedAt;
-    if (!rev) return `<tr><td><span class="tag">${env}</span></td><td colspan="3"><span class="muted">未部署</span></td></tr>`;
+    if (!rev) return `<div class="detail-env-row"><span class="tag">${env}</span><b>未部署</b></div>`;
     const contains = endpoint.sinceRev <= rev && (!endpoint.removedRev || endpoint.removedRev > rev);
-    return `<tr>
-      <td><span class="tag">${env}</span></td>
-      <td><span class="api-code">rev ${rev} · ${esc(commit || '—')}</span></td>
-      <td>${esc(deployedAt || '—')}</td>
-      <td>${contains ? '<span class="api-env-pill success"><span class="dot"></span>包含该接口</span>' : '<span class="api-env-pill neutral"><span class="dot"></span>不包含</span>'}</td>
-    </tr>`;
+    return `<div class="detail-env-row"><span class="tag">${env}</span><b>rev ${rev} · ${contains ? '包含该接口' : '不包含'}</b><small>${esc(deployedAt || '—')}</small></div>`;
   }
 
   function apiEnvCard(endpoint, contract) {
-    return `<section class="card">
-      <div class="card-head"><div><div class="card-title">环境生效状态</div><div class="card-sub">基于各环境实际运行 commit 的契约快照</div></div><div class="card-actions">${apiEnvPill(endpoint)}</div></div>
-      <div class="card-body">
-        <div class="table-wrap flush"><table>
-          <thead><tr><th>环境</th><th>实际运行版本</th><th>部署时间</th><th>接口状态</th></tr></thead>
-          <tbody>${apiEnvRow('test', contract, endpoint)}${apiEnvRow('prod', contract, endpoint)}</tbody>
-        </table></div>
-        <div class="api-env-note">集成分支最新快照 rev ${contract.integrationRev} · ${esc(contract.integrationCommit)} · 最近解析 ${esc(contract.parsedAt)}${contract.status === 'warning' ? ' · 契约异常，沿用上一有效快照' : ''}</div>
-      </div>
-    </section>`;
+    return detailCard('环境生效状态', '基于各环境实际运行 commit 的契约快照', `<div class="detail-env-list">${apiEnvLine('test', contract, endpoint)}${apiEnvLine('prod', contract, endpoint)}</div><div class="api-env-note">集成分支最新快照 rev ${contract.integrationRev} · ${esc(contract.integrationCommit)} · 最近解析 ${esc(contract.parsedAt)}${contract.status === 'warning' ? ' · 契约异常，沿用上一有效快照' : ''}</div>`, apiEnvPill(endpoint));
+  }
+
+  function apiCallCard(endpoint) {
+    const curlTarget = apiCurlTarget(endpoint);
+    return detailCard('调用与原文', 'curl 仅用于演示 · OpenAPI 原文来自集成分支快照', `${detailCodeBlock('api-curl-example', 'curl 示例', apiCurl(endpoint), false)}<div class="api-env-note">示例环境：${esc(curlTarget.env)}${curlTarget.note ? ` · ${esc(curlTarget.note)}` : ''}</div>${detailCodeBlock('api-openapi-snippet', 'openapi.yaml 片段', apiOpenapiSnippet(endpoint), true)}`);
+  }
+
+  function openApiChangeDrawer(apiId) {
+    const endpoint = apiById(apiId);
+    if (!endpoint) return;
+    openPanel({
+      title: '契约变更历史',
+      sub: `${endpoint.id} · ${endpoint.method} ${endpoint.path}`,
+      body: `<div class="drawer-section">${apiChangeTimeline(apiChangesFor(endpoint.id))}</div>`,
+      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`,
+      wide: true
+    });
   }
 
   function renderApiDetail(apiId, projectId = null) {
     const endpoint = apiById(apiId);
     if (!endpoint || (projectId && endpoint.projectId !== projectId)) {
-      return `<div class="api-detail"><button class="task-back" type="button" data-action="back-api-list">← 返回 API 目录</button><div class="empty"><div class="empty-icon">${icon('plug', 30)}</div><h2>接口不存在</h2><p>该接口可能已被移除或链接已失效。</p><button class="btn btn-primary" type="button" data-action="back-api-list">返回 API 目录</button></div></div>`;
+      return `<div class="detail-page"><button class="task-back" type="button" data-action="back-api-list">← 返回 API 目录</button><div class="empty"><div class="empty-icon">${icon('plug', 30)}</div><h2>接口不存在</h2><p>该接口可能已被移除或链接已失效。</p><button class="btn btn-primary" type="button" data-action="back-api-list">返回 API 目录</button></div></div>`;
     }
-    const contract = apiContractFor(endpoint.serviceId);
+    const contract = apiContractFor(endpoint.serviceId) || { integrationRev: '—', integrationCommit: '—', parsedAt: '—', testRev: 0, prodRev: 0, status: 'ok' };
     const service = appById(endpoint.serviceId);
     const application = APPLICATIONS.find((item) => item.id === endpoint.appId);
     const status = apiStatus(endpoint);
@@ -6763,12 +7163,21 @@ func Next(state State, picked bool) State {
       ? (status.label.includes('prod') ? `该接口已从集成分支契约移除，但 prod 当前仍运行 rev ${contract.prodRev}，可继续调用直到下次发布。` : '该接口已从所有环境的契约中移除，历史详情与变更记录保留。')
       : '';
     const warningNote = contract?.status === 'warning' ? contract.note : '';
-    return `<div class="api-detail">
+    const main = `${removedNote ? `<div class="api-contract-alert detail-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>接口已下线</b><span>${esc(removedNote)}</span></div></div>` : ''}
+      ${warningNote ? `<div class="api-contract-alert detail-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>${esc(endpoint.serviceId)} 契约异常</b><span>${esc(warningNote)}</span></div></div>` : ''}
+      ${apiParamsCard(endpoint)}
+      ${apiBodyCard(endpoint)}
+      ${apiResponsesCard(endpoint)}
+      ${apiErrorsCard(endpoint)}
+      ${apiCallCard(endpoint)}`;
+    const rail = `${apiEnvCard(endpoint, contract)}
+      ${apiRelationsCard(endpoint)}
+      ${apiChangeHistoryCard(endpoint)}`;
+    return `<div class="api-detail detail-page">
       <button class="task-back" type="button" data-action="back-api-list">← 返回 API 目录</button>
       <div class="api-detail-head">
         <div class="api-detail-title">
           ${apiMethodBadge(endpoint.method)}<span class="api-detail-path">${esc(endpoint.path)}</span>
-          ${apiEnvPill(endpoint)}
           <span class="tag">${esc(endpoint.tag)}</span>
           ${endpoint.deprecated ? '<span class="api-change-badge deprecated">已废弃</span>' : ''}
         </div>
@@ -6777,8 +7186,6 @@ func Next(state State, picked bool) State {
         <div class="api-detail-meta">
           <span>${icon('layers', 12)} ${esc(application?.name || '—')} / ${esc(endpoint.serviceId)}</span>
           <span>${icon('git', 12)} ${esc(service?.repo || contract?.repoId || '—')} · ${esc(contract?.openapiPath || 'server/openapi.yaml')}:${endpoint.openapiLine}</span>
-          <span>${icon('shield', 12)} ${esc(endpoint.auth)}</span>
-          <span>${icon('clock', 12)} 快照 rev ${contract?.integrationRev ?? '—'} · 最近解析 ${esc(contract?.parsedAt || '—')}</span>
         </div>
         <div class="api-detail-actions">
           <button class="btn btn-outline" type="button" data-action="copy-api-curl" data-id="${esc(endpoint.id)}">${icon('terminal', 14)} 复制 curl</button>
@@ -6786,27 +7193,13 @@ func Next(state State, picked bool) State {
           <button class="btn btn-ghost" type="button" data-action="api-open-source" data-id="${esc(endpoint.id)}">${icon('external', 14)} 在 Gitea 查看</button>
         </div>
       </div>
-      ${removedNote ? `<div class="api-contract-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>接口已下线</b><span>${esc(removedNote)}</span></div></div>` : ''}
-      ${warningNote ? `<div class="api-contract-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>${esc(endpoint.serviceId)} 契约异常</b><span>${esc(warningNote)}</span></div></div>` : ''}
-      ${apiEnvCard(endpoint, contract || { integrationRev: '—', integrationCommit: '—', parsedAt: '—', testRev: 0, prodRev: 0 })}
-      <div class="api-detail-grid">
-        ${apiParamsCard(endpoint)}
-        ${apiBodyCard(endpoint)}
-      </div>
-      ${apiResponsesCard(endpoint)}
-      <div class="api-detail-grid">
-        ${apiErrorsCard(endpoint)}
-        ${apiRelationsCard(endpoint)}
-      </div>
-      ${apiChangeHistoryCard(endpoint)}
-      <section class="card">
-        <div class="card-head"><div><div class="card-title">调用与原文</div><div class="card-sub">curl 仅用于演示 · OpenAPI 原文来自集成分支快照</div></div></div>
-        <div class="card-body">
-          <div class="schema-block"><div class="schema-block-head">${icon('terminal', 13)} curl 示例</div><pre>${esc(apiCurl(endpoint))}</pre></div>
-          <div class="api-env-note">示例环境：${esc(curlTarget.env)}${curlTarget.note ? ` · ${esc(curlTarget.note)}` : ''}</div>
-          <div class="schema-block" style="margin-top:10px;"><div class="schema-block-head">${icon('file', 13)} openapi.yaml 片段</div><pre>${esc(apiOpenapiSnippet(endpoint))}</pre></div>
-        </div>
-      </section>
+      ${detailSummary([
+        { label: '环境状态', value: apiEnvPill(endpoint), meta: `快照 rev ${contract.integrationRev}` },
+        { label: '契约版本', value: `rev ${esc(contract.integrationRev)}`, meta: esc(contract.integrationCommit || '—') },
+        { label: '鉴权', value: esc(endpoint.auth || '—') },
+        { label: '最近解析', value: esc(contract.parsedAt || '—'), meta: contract.status === 'warning' ? '契约异常，沿用上一有效快照' : '' }
+      ])}
+      ${detailWorkspace(main, rail)}
     </div>`;
   }
 
@@ -6818,6 +7211,907 @@ func Next(state State, picked bool) State {
     else toast(text, 'info', 'curl 示例');
   }
 
+  /* ---------------- pages: test case catalog ---------------- */
+  function testResultTone(status) {
+    if (status === '通过') return 'success';
+    if (status === '失败') return 'danger';
+    if (status === '跳过') return 'warning';
+    return 'neutral';
+  }
+
+  function testResultPill(status) {
+    return `<span class="pill ${testResultTone(status)}">${esc(status || '未知')}</span>`;
+  }
+
+  function testTypePill(type) {
+    return `<span class="tag test-type-tag">${esc(type)}</span>`;
+  }
+
+  function testPlanStatus(plan) {
+    if (!plan) return { label: '无计划', tone: 'neutral' };
+    if (plan.status === 'warning') return { label: '解析失败', tone: 'danger' };
+    if (plan.status === 'superseded') return { label: '已归档', tone: 'neutral' };
+    return { label: '当前版本', tone: 'success' };
+  }
+
+  function testPlanStatusPill(plan) {
+    const status = testPlanStatus(plan);
+    return `<span class="pill ${status.tone}">${esc(status.label)}</span>`;
+  }
+
+  function testPlanSource(plan) {
+    if (!plan) return '<span class="muted">—</span>';
+    const task = testSourceTask(plan);
+    if (task) return `<button class="api-rel-chip" type="button" data-action="open-task-page" data-id="${esc(task.id)}">${icon('bot', 11)} ${esc(task.id)} · ${esc(task.title)}</button>`;
+    if (plan.sourceTaskId) return `<span class="tag">${esc(plan.sourceTaskId)} · 已归档</span>`;
+    return '<span class="tag">历史导入</span>';
+  }
+
+  function testPlanCoverage(plan) {
+    const counts = { 通过: 0, 失败: 0, 跳过: 0, 未执行: 0 };
+    if (!plan) return { plan: null, req: null, acs: [], rows: [], cases: [], covered: 0, total: 0, counts, percent: 0, unavailable: true };
+    const req = plan.requirementId ? requirementById(plan.requirementId) : null;
+    const cases = testCasesForPlan(plan.id);
+    const acs = acceptanceCriteriaFor(req);
+    cases.forEach((item) => { if (counts[item.result.status] != null) counts[item.result.status] += 1; });
+    if (plan.status === 'warning') {
+      return { plan, req, acs, rows: [], cases, covered: 0, total: acs.length, counts, percent: 0, unavailable: true, warning: true };
+    }
+    const rows = acs.map((ac) => {
+      const linked = cases.filter((item) => (item.acIds || []).includes(ac.id));
+      let result = '未覆盖';
+      if (linked.length) {
+        if (linked.some((item) => item.result.status === '失败')) result = '失败';
+        else if (linked.some((item) => item.result.status === '通过')) result = '通过';
+        else if (linked.some((item) => item.result.status === '跳过')) result = '跳过';
+        else if (linked.some((item) => item.result.status === '未执行')) result = '未执行';
+        else result = '未知';
+      }
+      return { ac, linked, result, covered: linked.length > 0 };
+    });
+    const covered = rows.filter((row) => row.covered).length;
+    return {
+      plan, req, acs, rows, cases, covered, total: acs.length, counts,
+      percent: acs.length ? Math.round((covered / acs.length) * 100) : 0, unavailable: false
+    };
+  }
+
+  function testNoPlanCoverage(req) {
+    const counts = { 通过: 0, 失败: 0, 跳过: 0, 未执行: 0 };
+    const acs = acceptanceCriteriaFor(req);
+    const rows = acs.map((ac) => ({ ac, linked: [], result: '未覆盖', covered: false }));
+    return {
+      plan: null, req, acs, rows, cases: [], covered: 0, total: acs.length, counts,
+      percent: 0, unavailable: false, noPlan: true
+    };
+  }
+
+  function testProjectStats(projectId = state.projectId, iterationId = state.iterationId) {
+    const plans = projectTestPlans(projectId).filter((plan) => !iterationId || plan.iterationId === iterationId);
+    const currentPlans = plans.filter((plan) => plan.status === 'current');
+    const warningPlans = plans.filter((plan) => plan.status === 'warning');
+    const counts = { 通过: 0, 失败: 0, 跳过: 0, 未执行: 0 };
+    let totalAc = 0;
+    let coveredAc = 0;
+    let caseCount = 0;
+    let coveredRequirements = 0;
+    const requirements = iterationId ? iterationRequirements(iterationId) : projectRequirements(projectId);
+    const requirementsWithPlans = requirements.filter((req) => requirementTestPlans(req.id).length > 0).length;
+    const noPlanRequirements = requirements.filter((req) => requirementTestPlans(req.id).length === 0).length;
+    requirements.forEach((req) => {
+      const plan = requirementTestPlans(req.id).find((item) => item.status === 'current') || requirementTestPlans(req.id).find((item) => item.status === 'warning');
+      if (!plan) {
+        totalAc += acceptanceCriteriaFor(req).length;
+        return;
+      }
+      const coverage = testPlanCoverage(plan);
+      totalAc += coverage.total;
+      coveredAc += coverage.covered;
+      if (coverage.covered > 0) coveredRequirements += 1;
+      if (plan.status === 'current') {
+        caseCount += coverage.cases.length;
+        Object.keys(counts).forEach((key) => { counts[key] += coverage.counts[key] || 0; });
+      }
+    });
+    currentPlans.filter((plan) => !plan.requirementId).forEach((plan) => {
+      const cases = testCasesForPlan(plan.id);
+      caseCount += cases.length;
+      cases.forEach((item) => { if (counts[item.result.status] != null) counts[item.result.status] += 1; });
+    });
+    return {
+      plans, currentPlans, warningPlans, counts, caseCount, totalAc, coveredAc, coveredRequirements,
+      requirementsWithPlans, noPlanRequirements, requirementCount: requirements.length,
+      percent: totalAc ? Math.round((coveredAc / totalAc) * 100) : 0
+    };
+  }
+
+  function testRequirementsWithPlans(projectId = state.projectId) {
+    return [...new Set(projectTestPlans(projectId).map((plan) => plan.requirementId).filter(Boolean))]
+      .map((id) => requirementById(id))
+      .filter(Boolean)
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  function testIterationIdForFilter() {
+    if (state.testIterationFilter === 'current') return state.iterationId;
+    if (state.testIterationFilter === 'all') return null;
+    return state.testIterationFilter;
+  }
+
+  function testFilteredCases(project = currentProject()) {
+    const iterationId = testIterationIdForFilter();
+    const query = state.testSearch.trim().toLowerCase();
+    return projectTestCases(project.id).filter((item) => {
+      if (iterationId && item.iterationId !== iterationId) return false;
+      if (state.testAppFilter !== 'all' && serviceApplication(item.serviceId)?.id !== state.testAppFilter) return false;
+      if (state.testServiceFilter !== 'all' && item.serviceId !== state.testServiceFilter) return false;
+      if (state.testTypeFilter !== 'all' && item.type !== state.testTypeFilter) return false;
+      if (state.testResultFilter !== 'all' && item.result.status !== state.testResultFilter) return false;
+      if (query) {
+        const req = requirementById(item.requirementId);
+        const acText = acceptanceCriteriaFor(req)
+          .filter((ac) => (item.acIds || []).includes(ac.id))
+          .map((ac) => ac.text)
+          .join(' ');
+        const haystack = `${item.title} ${item.caseKey} ${item.sourceTaskId || ''} ${acText} ${item.type}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+  }
+
+  function buildTestGroups(project = currentProject()) {
+    const iterationId = testIterationIdForFilter();
+    const filtered = testFilteredCases(project);
+    const groups = [];
+    testRequirementsWithPlans(project.id).forEach((req) => {
+      const plan = selectedTestPlan(req.id);
+      if (!plan || (iterationId && plan.iterationId !== iterationId)) return;
+      const cases = filtered.filter((item) => item.planId === plan.id);
+      groups.push({ req, plan, cases, coverage: testPlanCoverage(plan) });
+    });
+    if (state.testRequirementFilter !== 'all' && state.testRequirementFilter !== 'unlinked') {
+      const selectedReq = requirementById(state.testRequirementFilter);
+      if (selectedReq && requirementTestPlans(selectedReq.id).length === 0 && (!iterationId || selectedReq.iterationId === iterationId)) {
+        groups.push({ req: selectedReq, plan: null, cases: [], coverage: testNoPlanCoverage(selectedReq), noPlan: true });
+      }
+    }
+    const unlinkedPlans = projectTestPlans(project.id).filter((plan) => !plan.requirementId && (!iterationId || plan.iterationId === iterationId));
+    if (unlinkedPlans.length) {
+      const cases = filtered.filter((item) => !item.requirementId);
+      groups.push({ req: null, plan: unlinkedPlans[0], cases, coverage: null });
+    }
+    groups.sort((a, b) => {
+      if (!a.req) return 1;
+      if (!b.req) return -1;
+      return a.req.id.localeCompare(b.req.id);
+    });
+    return groups;
+  }
+
+  function selectedTestGroup(groups) {
+    if (!groups.length) return null;
+    const requested = state.testRequirementFilter;
+    if (requested !== 'all') {
+      const match = groups.find((group) => group.req?.id === requested || (!group.req && requested === 'unlinked'));
+      if (match) return match;
+    }
+    return groups.find((group) => group.req?.id === 'RQ-103') || groups[0];
+  }
+
+  function testIndex(groups, selected) {
+    const pageSize = 6;
+    const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
+    let page = Math.min(Math.max(1, state.testIndexPage || 1), totalPages);
+    const selectedIndex = selected ? groups.indexOf(selected) : -1;
+    if (selectedIndex >= 0) {
+      const selectedPage = Math.floor(selectedIndex / pageSize) + 1;
+      const start = (page - 1) * pageSize;
+      if (selectedIndex < start || selectedIndex >= start + pageSize) page = selectedPage;
+    }
+    state.testIndexPage = page;
+    const visible = groups.slice((page - 1) * pageSize, page * pageSize);
+    const items = visible.map((group) => {
+      const isSelected = group === selected;
+      if (!group.req) {
+        return `<button class="test-index-item unlinked ${isSelected ? 'active' : ''}" type="button" data-action="select-test-requirement" data-id="unlinked">
+          <span class="test-index-title">未关联需求</span>
+          <span class="test-index-meta">${group.cases.length} 条 E2E · 不计入覆盖</span>
+        </button>`;
+      }
+      const coverage = group.coverage;
+      const meta = coverage?.unavailable
+        ? '计划解析失败'
+        : (coverage?.noPlan ? `暂无计划 · ${coverage.total} 条验收条目` : `覆盖 ${coverage.covered}/${coverage.total} · ${group.cases.length} 条`);
+      return `<button class="test-index-item ${isSelected ? 'active' : ''} ${coverage?.unavailable ? 'warning' : ''} ${coverage?.noPlan ? 'no-plan' : ''}" type="button" data-action="select-test-requirement" data-id="${esc(group.req.id)}">
+        <span class="test-index-code">${esc(group.req.id)}</span>
+        <span class="test-index-title">${esc(group.req.title)}</span>
+        <span class="test-index-meta">${coverage?.unavailable ? '<span class="test-danger-text">计划解析失败</span>' : esc(meta)}</span>
+        ${coverage && !coverage.unavailable && !coverage.noPlan ? `<span class="test-index-bar" aria-hidden="true"><i style="width:${coverage.percent}%"></i></span>` : ''}
+      </button>`;
+    }).join('');
+    return `<div class="test-index-head"><b>需求索引</b><span>${groups.length} 个</span></div>${items}${testPager(page, totalPages, 'test-index-page')}`;
+  }
+
+  function testTabs(stats) {
+    const coverage = isTestCoverageRoute();
+    return `<div class="tabs" role="tablist" aria-label="测试视图">
+      <button id="test-tab-catalog" class="tab ${coverage ? '' : 'active'}" type="button" role="tab" aria-selected="${coverage ? 'false' : 'true'}" aria-controls="test-panel" data-action="test-tab" data-tab="catalog">用例目录<span class="tab-count">${stats.caseCount}</span></button>
+      <button id="test-tab-coverage" class="tab ${coverage ? 'active' : ''}" type="button" role="tab" aria-selected="${coverage ? 'true' : 'false'}" aria-controls="test-panel" data-action="test-tab" data-tab="coverage">验收覆盖<span class="tab-count">${stats.coveredAc}/${stats.totalAc}</span></button>
+    </div>`;
+  }
+
+  function summaryStrip(items) {
+    return `<div class="test-summary">${items.map((item, index) => {
+      const primary = index === 0;
+      return `<div class="${primary ? 'test-summary-primary' : 'test-summary-stat'}">
+        <div class="test-summary-label">${esc(item.label)}</div>
+        <div class="${primary ? 'test-summary-line' : 'test-summary-stat-line'}"><b class="${primary ? 'test-summary-value' : ''}">${item.value}</b>${item.suffix ? `<span class="test-summary-percent">${item.suffix}</span>` : ''}</div>
+        ${item.meta ? `<div class="test-summary-meta">${item.meta}</div>` : ''}
+        ${item.bar != null ? `<div class="test-coverage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.bar}" aria-label="${esc(item.label)} ${item.bar}%"><i aria-hidden="true" style="width:${item.bar}%"></i></div>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function testKpiGrid(stats, coverageMode = false) {
+    const failed = stats.counts.失败 || 0;
+    const skipped = stats.counts.跳过 || 0;
+    const unexecuted = stats.counts.未执行 || 0;
+    const waiting = skipped + unexecuted;
+    const uncovered = Math.max(0, stats.totalAc - stats.coveredAc);
+    const scope = [
+      stats.noPlanRequirements ? `${stats.noPlanRequirements} 个需求暂无计划` : '',
+      stats.warningPlans.length ? `${stats.warningPlans.length} 个计划异常` : ''
+    ].filter(Boolean).join(' · ');
+    const coverageMeta = stats.totalAc
+      ? `当前有效计划${scope ? ` · ${scope}` : ''}`
+      : (stats.requirementCount ? '当前迭代暂无验收条目' : '当前迭代暂无需求');
+    const uncoveredMeta = !stats.totalAc
+      ? '暂无验收条目'
+      : (uncovered && stats.noPlanRequirements ? `${stats.noPlanRequirements} 个需求暂无测试计划` : (uncovered ? '<span class="pill danger">需补充用例</span>' : '全部覆盖'));
+    const primary = `<div class="test-summary-primary">
+      <div class="test-summary-label">验收覆盖</div>
+      <div class="test-summary-line"><b class="test-summary-value">${stats.coveredAc}/${stats.totalAc}</b><span class="test-summary-percent">${stats.percent}%</span></div>
+      <div class="test-coverage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.percent}" aria-label="验收覆盖 ${stats.percent}%" title="验收覆盖 ${stats.percent}%"><i aria-hidden="true" style="width:${stats.percent}%"></i></div>
+      <div class="test-summary-meta">${esc(coverageMeta)}</div>
+    </div>`;
+    const items = coverageMode
+      ? [
+        { value: stats.coveredRequirements, label: '已覆盖需求', meta: `${stats.requirementsWithPlans} / ${stats.requirementCount} 个需求有测试计划` },
+        { value: failed, label: '失败用例', meta: failed ? '<span class="pill danger">需处理</span>' : '无失败' },
+        { value: `${stats.warningPlans.length} / ${waiting}`, label: '异常 / 未执行', meta: stats.warningPlans.length ? `${stats.warningPlans.length} 个计划解析失败 · ${waiting} 条未执行 / 跳过` : `${waiting} 条未执行 / 跳过` }
+      ]
+      : [
+        { value: stats.caseCount, label: '当前用例', meta: `${stats.counts.通过 || 0} 通过 · ${failed} 失败 · ${waiting} 未完成` },
+        { value: uncovered, label: '未覆盖验收条目', meta: uncoveredMeta },
+        { value: waiting, label: '未执行 / 跳过', meta: `${unexecuted} 未执行 · ${skipped} 跳过${stats.warningPlans.length ? ` · ${stats.warningPlans.length} 个异常计划` : ''}` }
+      ];
+    return `<div class="test-summary">${primary}${items.map((item) => `<div class="test-summary-stat"><b>${item.value}</b><span>${item.label}</span><small>${item.meta}</small></div>`).join('')}</div>`;
+  }
+
+  function testToolbar(project, count, coverageMode = false) {
+    const iterations = projectIterations(project.id);
+    const applications = projectApplications(project.id);
+    const services = projectApps(project.id);
+    const types = ['all', '单元', '集成', 'E2E'];
+    const results = ['all', '通过', '失败', '跳过', '未执行'];
+    return `<div class="api-toolbar test-toolbar">
+      ${coverageMode ? '' : `<input id="test-search" class="input" value="${esc(state.testSearch)}" placeholder="搜索用例标题、case_key、验收条目或来源任务..." aria-label="搜索测试用例">`}
+      <select class="select" data-action="test-iteration-filter" aria-label="迭代筛选">
+        <option value="current" ${state.testIterationFilter === 'current' ? 'selected' : ''}>当前迭代</option>
+        <option value="all" ${state.testIterationFilter === 'all' ? 'selected' : ''}>全部迭代</option>
+        ${iterations.map((iteration) => `<option value="${iteration.id}" ${state.testIterationFilter === iteration.id ? 'selected' : ''}>${esc(iteration.name)}</option>`).join('')}
+      </select>
+      <select class="select" data-action="test-app-filter" aria-label="应用筛选">
+        <option value="all" ${state.testAppFilter === 'all' ? 'selected' : ''}>全部应用</option>
+        ${applications.map((application) => `<option value="${application.id}" ${state.testAppFilter === application.id ? 'selected' : ''}>${esc(application.name)}</option>`).join('')}
+      </select>
+      <select class="select" data-action="test-service-filter" aria-label="服务筛选">
+        <option value="all" ${state.testServiceFilter === 'all' ? 'selected' : ''}>全部服务</option>
+        ${services.map((service) => `<option value="${service.id}" ${state.testServiceFilter === service.id ? 'selected' : ''}>${esc(service.id)}</option>`).join('')}
+      </select>
+      ${coverageMode ? '' : `<div class="chips test-view-switch">
+        <button class="chip ${state.testView === 'requirement' ? 'active' : ''}" type="button" aria-pressed="${state.testView === 'requirement'}" data-action="test-view" data-view="requirement">按需求</button>
+        <button class="chip ${state.testView === 'service' ? 'active' : ''}" type="button" aria-pressed="${state.testView === 'service'}" data-action="test-view" data-view="service">按应用服务</button>
+      </div>
+      <div class="chips">
+        ${types.map((type) => `<button class="chip ${state.testTypeFilter === type ? 'active' : ''}" type="button" aria-pressed="${state.testTypeFilter === type}" data-action="test-type-filter" data-type="${type}">${type === 'all' ? '全部类型' : type}</button>`).join('')}
+      </div>
+      <select class="select" data-action="test-result-filter" aria-label="结果筛选">
+        ${results.map((result) => `<option value="${result}" ${state.testResultFilter === result ? 'selected' : ''}>${result === 'all' ? '全部结果' : result}</option>`).join('')}
+      </select>`}
+      <button class="btn btn-ghost btn-sm" type="button" data-action="test-reset-filters">${icon('refresh', 12)} 重置</button>
+      ${count == null ? '' : `<span class="api-count" role="status" aria-live="polite">${count} 条用例</span>`}
+    </div>`;
+  }
+
+  function testActiveFilters(project = currentProject()) {
+    const items = [];
+    if (state.testIterationFilter !== 'current') {
+      const iteration = state.testIterationFilter === 'all' ? null : iterationById(state.testIterationFilter);
+      items.push({ label: '迭代', value: state.testIterationFilter === 'all' ? '全部迭代' : (iteration?.name || state.testIterationFilter) });
+    }
+    if (state.testRequirementFilter !== 'all') {
+      const req = state.testRequirementFilter === 'unlinked' ? null : requirementById(state.testRequirementFilter);
+      items.push({ label: '需求', value: state.testRequirementFilter === 'unlinked' ? '未关联需求' : (req ? `${req.id} · ${req.title}` : state.testRequirementFilter) });
+    }
+    if (state.testAppFilter !== 'all') {
+      const application = projectApplications(project.id).find((item) => item.id === state.testAppFilter);
+      items.push({ label: '应用', value: application?.name || state.testAppFilter });
+    }
+    if (state.testServiceFilter !== 'all') items.push({ label: '服务', value: state.testServiceFilter });
+    if (state.testTypeFilter !== 'all') items.push({ label: '类型', value: state.testTypeFilter });
+    if (state.testResultFilter !== 'all') items.push({ label: '结果', value: state.testResultFilter });
+    if (state.testSearch.trim()) items.push({ label: '关键字', value: state.testSearch.trim() });
+    return items;
+  }
+
+  function testFilterSummary(project = currentProject(), coverageMode = false) {
+    let items = testActiveFilters(project);
+    if (coverageMode) items = items.filter((item) => !['类型', '结果', '关键字'].includes(item.label));
+    if (!items.length) return '';
+    return `<div class="test-filter-summary"><span class="test-filter-label">${icon('filter', 12)} 筛选</span>${items.map((item) => `<span class="test-filter-chip">${esc(item.label)} · ${esc(item.value)}</span>`).join('')}<button class="card-link" type="button" data-action="test-reset-filters">清除筛选</button></div>`;
+  }
+
+  function testEmptyState(message, action = '') {
+    return `<section class="card"><div class="card-body"><div class="empty-table">${esc(message)}</div>${action ? `<div class="test-empty-action">${action}</div>` : ''}</div></section>`;
+  }
+
+  function testPager(currentPage, totalPages, action) {
+    if (totalPages <= 1) return '';
+    return `<div class="test-pager" role="navigation" aria-label="分页">${Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => `<button class="page-btn ${page === currentPage ? 'active' : ''}" type="button" data-action="${action}" data-page="${page}" ${page === currentPage ? 'aria-current="page"' : ''}>${page}</button>`).join('')}</div>`;
+  }
+
+  function testCaseRow(item, req) {
+    const criteria = acceptanceCriteriaFor(req);
+    const acs = (item.acIds || []).map((id) => {
+      const ac = criteria.find((entry) => entry.id === id);
+      return `<span class="test-ac-chip" title="${esc(ac?.text || '')}">${esc(id)}</span>`;
+    }).join(' ');
+    return `<tr class="row-click test-case-row" data-action="open-test-case" data-id="${esc(item.id)}">
+      <td><div class="test-case-title">${esc(item.title)}</div>${item.keyDerived ? '<span class="test-derived-key">身份为派生</span>' : ''}</td>
+      <td>${testTypePill(item.type)}</td>
+      <td><div class="test-ac-chips">${acs || '<span class="muted">未关联</span>'}</div></td>
+      <td>${testResultPill(item.result.status)}</td>
+      <td><span class="tag">${esc(item.result.environment)}</span></td>
+      <td><button class="card-link" type="button" data-action="open-test-case" data-id="${esc(item.id)}">详情 →</button></td>
+    </tr>`;
+  }
+
+  function testPlanBar(req, plan) {
+    if (!plan) return '';
+    const plans = requirementTestPlans(req.id);
+    return `<div class="test-plan-bar">
+      <span class="test-plan-label">计划版本</span>
+      <select class="select" data-action="test-plan-select" data-req="${esc(req.id)}" aria-label="切换 ${esc(req.id)} 的计划版本">
+        ${plans.map((item) => `<option value="${item.id}" ${item.id === plan.id ? 'selected' : ''}>v${item.version} · ${item.status === 'warning' ? '解析失败' : item.status === 'superseded' ? '已归档' : '当前'}</option>`).join('')}
+      </select>
+      ${testPlanStatusPill(plan)}
+      <span class="tag">${esc(plan.confirmation)}</span>
+      <span class="test-plan-source">${testPlanSource(plan)}</span>
+      <button class="card-link" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="plan">测试计划产物 →</button>
+      <span class="test-plan-time">${esc(plan.generatedAt)}</span>
+    </div>`;
+  }
+
+  function testRequirementCard({ req, plan, cases, coverage }) {
+    const passRate = coverage && coverage.cases.length ? Math.round(((coverage.counts.通过 || 0) / coverage.cases.length) * 100) : 0;
+    const summary = coverage && !coverage.unavailable
+      ? `覆盖 ${coverage.covered}/${coverage.total} · ${coverage.cases.length} 条用例 · 通过率 ${passRate}%${coverage.counts.失败 ? ` · <b class="test-danger-text">${coverage.counts.失败} 失败</b>` : ''}`
+      : '计划解析失败，无法计算覆盖';
+    const warning = plan?.status === 'warning' ? `<div class="api-contract-alert test-parse-alert">
+      <span class="api-contract-alert-icon">${icon('alert', 14)}</span>
+      <div><b>计划产物解析失败</b><span>${esc(plan.parseNote)}</span></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="raw">查看产物 ${icon('external', 12)}</button>
+    </div>` : '';
+    const pageSize = 7;
+    const totalPages = Math.max(1, Math.ceil(cases.length / pageSize));
+    const currentPage = Math.min(Math.max(1, state.testCasePage || 1), totalPages);
+    state.testCasePage = currentPage;
+    const pageCases = cases.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const rows = pageCases.length
+      ? pageCases.map((item) => testCaseRow(item, req)).join('')
+      : `<tr><td colspan="6"><div class="empty-table">${plan?.status === 'warning' ? '产物未导入，暂无用例。' : '当前筛选下没有用例。'}</div></td></tr>`;
+    return `<section class="card test-req-card">
+      <div class="test-req-head">
+        <div class="test-req-title">
+          <button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">${esc(req.id)}</button>
+          <b role="heading" aria-level="2">${esc(req.title)}</b>
+          ${priorityPill(req.priority)}
+          <span class="tag">${esc(req.status)}</span>
+        </div>
+        <div class="test-req-meta">
+          <span class="test-coverage-text">${summary}</span>
+          ${coverage && !coverage.unavailable ? `<span class="test-coverage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${coverage.percent}" aria-label="验收覆盖 ${coverage.percent}%" title="验收覆盖 ${coverage.percent}%"><i aria-hidden="true" style="width:${coverage.percent}%"></i></span>` : ''}
+        </div>
+      </div>
+      ${testPlanBar(req, plan)}
+      ${warning}
+      <div class="table-wrap flush"><table class="test-case-table">
+        <thead><tr><th>用例</th><th>类型</th><th>验收条目</th><th>最新结果</th><th>环境</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${testPager(currentPage, totalPages, 'test-case-page')}
+    </section>`;
+  }
+
+  function testUnlinkedCard({ plan, cases }) {
+    const pageSize = 7;
+    const totalPages = Math.max(1, Math.ceil(cases.length / pageSize));
+    const currentPage = Math.min(Math.max(1, state.testCasePage || 1), totalPages);
+    state.testCasePage = currentPage;
+    const pageCases = cases.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const rows = pageCases.length
+      ? pageCases.map((item) => testCaseRow(item, null)).join('')
+      : '<tr><td colspan="6"><div class="empty-table">当前筛选下没有未关联用例。</div></td></tr>';
+    return `<section class="card test-req-card test-unlinked-card">
+      <div class="test-req-head">
+        <div class="test-req-title">
+          <b role="heading" aria-level="2">未关联需求</b>
+          <span class="tag">E2E</span>
+          <span class="tag">${esc(plan?.label || '预览验证')}</span>
+        </div>
+        <div class="test-req-meta"><span class="test-coverage-text">不计入验收覆盖</span></div>
+      </div>
+      ${plan ? `<div class="test-plan-bar">
+        ${testPlanStatusPill(plan)}
+        ${testPlanSource(plan)}
+        <button class="card-link" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="plan">测试计划产物 →</button>
+        <span class="test-plan-time">${esc(plan.generatedAt)}</span>
+      </div>` : ''}
+      <div class="table-wrap flush"><table class="test-case-table">
+        <thead><tr><th>用例</th><th>类型</th><th>验收条目</th><th>最新结果</th><th>环境</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${testPager(currentPage, totalPages, 'test-case-page')}
+    </section>`;
+  }
+
+  function testServiceCaseRow(item) {
+    const req = requirementById(item.requirementId);
+    const criteria = acceptanceCriteriaFor(req);
+    const acs = (item.acIds || []).map((id) => `<span class="test-ac-chip">${esc(id)}</span>`).join(' ');
+    return `<tr class="row-click test-case-row" data-action="open-test-case" data-id="${esc(item.id)}">
+      <td><div class="test-case-title">${esc(item.title)}</div>${item.keyDerived ? '<span class="test-derived-key">身份为派生</span>' : ''}</td>
+      <td>${testTypePill(item.type)}</td>
+      <td>${req ? `<button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">${esc(req.id)}</button>` : '<span class="muted">未关联</span>'}</td>
+      <td><div class="test-ac-chips">${acs || '<span class="muted">—</span>'}</div></td>
+      <td>${testResultPill(item.result.status)}</td>
+      <td><span class="tag">${esc(item.result.environment)}</span></td>
+      <td><button class="card-link" type="button" data-action="open-test-case" data-id="${esc(item.id)}">详情 →</button></td>
+    </tr>`;
+  }
+
+  function renderTestServiceView(groups) {
+    const iterationId = testIterationIdForFilter();
+    const warningPlans = projectTestPlans(currentProject().id).filter((plan) => plan.status === 'warning' && (!iterationId || plan.iterationId === iterationId));
+    const warning = warningPlans.length ? `<div class="api-contract-alert test-parse-alert" style="margin:0 0 12px;">
+      <span class="api-contract-alert-icon">${icon('alert', 14)}</span>
+      <div><b>服务视图不包含解析失败的计划</b><span>${warningPlans.map((plan) => esc(plan.requirementId || '未关联')).join('、')} 的计划产物解析失败，相关用例未导入；请切回需求视图查看异常。</span></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-action="test-view" data-view="requirement">回到需求视图</button>
+    </div>` : '';
+    const buckets = new Map();
+    groups.forEach((group) => {
+      group.cases.forEach((item) => {
+        const application = serviceApplication(item.serviceId);
+        const appKey = application?.id || 'none';
+        if (!buckets.has(appKey)) buckets.set(appKey, { application, services: new Map() });
+        const serviceBucket = buckets.get(appKey).services;
+        if (!serviceBucket.has(item.serviceId)) serviceBucket.set(item.serviceId, []);
+        serviceBucket.get(item.serviceId).push(item);
+      });
+    });
+    if (!buckets.size) return `${warning}<section class="card"><div class="card-body">${emptyTable('没有匹配的测试用例，请调整筛选条件。')}</div></section>`;
+    return `${warning}${[...buckets.values()].map(({ application, services }) => `<section class="api-app-group">
+      <div class="api-app-head"><b>${esc(application?.name || '未归属应用')}</b><span>${services.size} 个服务</span>${application?.description ? `<span class="api-app-desc">${esc(application.description)}</span>` : ''}</div>
+      ${[...services.entries()].map(([serviceId, cases]) => {
+        const service = appById(serviceId);
+        return `<section class="card api-service-card">
+          <div class="api-service-head">
+            <span class="icon-tile">${icon('shield', 16)}</span>
+            <div style="min-width:0;">
+              <div class="card-title">${esc(serviceId)} <span class="tag">${esc(service?.lang || serviceMeta(serviceId)?.stack || '')}</span></div>
+              <div class="card-sub">${esc(application?.name || '未归属应用')} · ${cases.length} 条用例</div>
+            </div>
+            <div class="api-service-meta"><span class="tag">${cases.filter((item) => item.result.status === '失败').length} 失败</span></div>
+          </div>
+          <div class="table-wrap flush"><table class="test-case-table">
+            <thead><tr><th>用例</th><th>类型</th><th>需求</th><th>验收条目</th><th>最新结果</th><th>环境</th><th></th></tr></thead>
+            <tbody>${cases.map((item) => testServiceCaseRow(item)).join('')}</tbody>
+          </table></div>
+        </section>`;
+      }).join('')}
+    </section>`).join('')}`;
+  }
+
+  function testNoPlanCatalogCard(req, coverage) {
+    return `<section class="card test-req-card test-no-plan-card">
+      <div class="test-req-head">
+        <div class="test-req-title">
+          <button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">${esc(req.id)}</button>
+          <b role="heading" aria-level="2">${esc(req.title)}</b>
+          ${priorityPill(req.priority)}
+          <span class="tag">${esc(req.status)}</span>
+        </div>
+        <div class="test-req-meta"><span class="test-coverage-text">暂无测试计划 · ${coverage.total} 条验收条目未覆盖</span></div>
+      </div>
+      <div class="card-body">
+        <div class="empty-table">该需求还没有生成的测试计划。测试生成或 E2E 报告导入后，用例会自动出现在这里。</div>
+        <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" type="button" data-action="open-test-coverage-for-req" data-id="${esc(req.id)}">${icon('shield', 13)} 查看验收覆盖 →</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="open-req" data-id="${esc(req.id)}">打开需求</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function renderTestCatalog(groups) {
+    const project = currentProject();
+    const caseFilterActive = !!(state.testSearch.trim() || state.testTypeFilter !== 'all' || state.testResultFilter !== 'all' || state.testAppFilter !== 'all' || state.testServiceFilter !== 'all');
+    const selectedRequirementMode = state.testRequirementFilter !== 'all';
+    const totalCases = groups.reduce((sum, group) => sum + group.cases.length, 0);
+    if (!groups.length || (totalCases === 0 && caseFilterActive && !selectedRequirementMode)) {
+      const iterationId = testIterationIdForFilter();
+      const projectPlans = projectTestPlans(project.id);
+      const scopedPlans = projectPlans.filter((plan) => !iterationId || plan.iterationId === iterationId);
+      const scopedCases = projectTestCases(project.id).filter((item) => !iterationId || item.iterationId === iterationId);
+      if (!scopedPlans.length) {
+        const action = projectPlans.length
+          ? '<button class="btn btn-outline btn-sm" type="button" data-action="test-iteration-all">查看全部迭代</button>'
+          : '<button class="btn btn-outline btn-sm" type="button" data-action="nav" data-route="#/requirements">打开需求管理</button>';
+        return testEmptyState('当前迭代暂无测试计划。等待测试生成或 E2E 报告导入。', action);
+      }
+      if (!scopedCases.length) {
+        return testEmptyState('当前迭代暂未导入测试用例。', '<button class="btn btn-outline btn-sm" type="button" data-action="test-tab" data-tab="coverage">查看验收覆盖</button>');
+      }
+      return testEmptyState('没有匹配的测试用例，请调整筛选条件。', '<button class="btn btn-outline btn-sm" type="button" data-action="test-reset-filters">清除筛选</button>');
+    }
+    const selected = selectedTestGroup(groups);
+    if (!selected) return testEmptyState('当前筛选下没有可展示的测试用例。', '');
+    const detail = selected.noPlan
+      ? testNoPlanCatalogCard(selected.req, selected.coverage)
+      : (selected.req ? testRequirementCard(selected) : testUnlinkedCard(selected));
+    const serviceMode = state.testView === 'service' && !selected.noPlan && selected.plan?.status !== 'warning';
+    const detailHtml = serviceMode ? renderTestServiceView([selected]) : detail;
+    return `<div class="test-master-detail"><aside class="test-index" aria-label="需求索引">${testIndex(groups, selected)}</aside><div class="test-detail-pane">${detailHtml}</div></div>`;
+  }
+
+  function testCoverageGroups(project = currentProject()) {
+    const iterationId = testIterationIdForFilter();
+    const requirements = iterationId ? iterationRequirements(iterationId) : projectRequirements(project.id);
+    const groups = [];
+    requirements.forEach((req) => {
+      const plan = selectedTestPlan(req.id);
+      const coverage = plan ? testPlanCoverage(plan) : testNoPlanCoverage(req);
+      if (state.testAppFilter !== 'all' || state.testServiceFilter !== 'all') {
+        const matches = coverage.cases.some((item) => {
+          if (state.testAppFilter !== 'all' && serviceApplication(item.serviceId)?.id !== state.testAppFilter) return false;
+          if (state.testServiceFilter !== 'all' && item.serviceId !== state.testServiceFilter) return false;
+          return true;
+        });
+        if (!matches) return;
+      }
+      groups.push({ req, plan, coverage, cases: coverage.cases, noPlan: !plan });
+    });
+    groups.sort((a, b) => a.req.id.localeCompare(b.req.id));
+    return groups;
+  }
+
+  function testCoverageCard({ req, plan, coverage }) {
+    const historical = plan?.status === 'superseded';
+    const warningCounted = !requirementTestPlans(req.id).some((item) => item.status === 'current');
+    const warningScope = warningCounted ? `该计划 ${coverage.total} 条验收条目按未覆盖计入汇总。` : '该计划未计入当前有效计划汇总。';
+    const summary = coverage.unavailable
+      ? `计划解析失败 · ${warningCounted ? `${coverage.total} 条验收条目按未覆盖计入` : '未计入当前汇总'}`
+      : `${historical ? '历史版本 · ' : ''}覆盖 ${coverage.covered}/${coverage.total} · ${coverage.percent}%`;
+    const warning = plan.status === 'warning'
+      ? `<div class="api-contract-alert test-parse-alert"><span class="api-contract-alert-icon">${icon('alert', 14)}</span><div><b>计划产物解析失败</b><span>${esc(plan.parseNote)} ${esc(warningScope)}</span></div><button class="btn btn-ghost btn-sm" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="raw">查看产物 ${icon('external', 12)}</button></div>`
+      : '';
+    const historyNote = historical ? `<div class="test-history-note">${icon('clock', 12)} 历史版本视图：不计入上方当前计划汇总。</div>` : '';
+    const rows = coverage.unavailable ? '' : coverage.rows.map((row) => `<tr class="test-ac-row ${row.covered ? '' : 'test-ac-uncovered'}">
+      <td><div class="test-ac-id">${esc(row.ac.id)}</div><div class="test-ac-text">${esc(row.ac.text)}</div></td>
+      <td><div class="test-ac-chips">${row.linked.length ? row.linked.map((item) => `<button class="api-rel-chip" type="button" data-action="open-test-case" data-id="${esc(item.id)}">${esc(item.title)} · ${esc(item.result.status)}</button>`).join('') : '<span class="muted">—</span>'}</div></td>
+      <td>${row.covered ? testResultPill(row.result) : '<span class="pill danger">未覆盖</span>'}</td>
+      <td>${row.covered ? '<span class="pill success">已覆盖</span>' : '<span class="pill danger">未覆盖</span>'}</td>
+    </tr>`).join('');
+    return `<section class="card test-coverage-card">
+      <div class="test-req-head">
+        <div class="test-req-title">
+          <button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">${esc(req.id)}</button>
+          <b role="heading" aria-level="2">${esc(req.title)}</b>
+          ${priorityPill(req.priority)}
+          <span class="tag">${esc(req.status)}</span>
+        </div>
+        <div class="test-req-meta">
+          <span class="test-coverage-text">${summary}</span>
+          ${coverage.unavailable ? '' : `<span class="test-coverage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${coverage.percent}" aria-label="验收覆盖 ${coverage.percent}%" title="验收覆盖 ${coverage.percent}%"><i aria-hidden="true" style="width:${coverage.percent}%"></i></span>`}
+        </div>
+      </div>
+      <div class="test-plan-bar">
+        <span class="test-plan-label">计划版本</span>
+        <select class="select" data-action="test-plan-select" data-req="${esc(req.id)}" aria-label="切换 ${esc(req.id)} 的计划版本">
+          ${requirementTestPlans(req.id).map((item) => `<option value="${item.id}" ${item.id === plan.id ? 'selected' : ''}>v${item.version} · ${item.status === 'warning' ? '解析失败' : item.status === 'superseded' ? '已归档' : '当前'}</option>`).join('')}
+        </select>
+        ${testPlanStatusPill(plan)}
+        ${testPlanSource(plan)}
+        <button class="card-link" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="plan">测试计划产物 →</button>
+      </div>
+      ${warning}
+      ${historyNote}
+      ${coverage.unavailable ? '' : `<div class="table-wrap flush"><table class="test-coverage-table">
+        <thead><tr><th>验收条目</th><th>覆盖用例</th><th>最新结果</th><th>状态</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`}
+    </section>`;
+  }
+
+  function testCoverageNoPlanCard({ req, coverage }) {
+    const rows = coverage.rows.map((row) => `<tr class="test-ac-row test-ac-uncovered">
+      <td><div class="test-ac-id">${esc(row.ac.id)}</div><div class="test-ac-text">${esc(row.ac.text)}</div></td>
+      <td><span class="muted">—</span></td>
+      <td><span class="pill danger">未覆盖</span></td>
+      <td><span class="pill danger">未覆盖</span></td>
+    </tr>`).join('');
+    return `<section class="card test-coverage-card test-no-plan-card">
+      <div class="test-req-head">
+        <div class="test-req-title">
+          <button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">${esc(req.id)}</button>
+          <b role="heading" aria-level="2">${esc(req.title)}</b>
+          ${priorityPill(req.priority)}
+          <span class="tag">${esc(req.status)}</span>
+        </div>
+        <div class="test-req-meta"><span class="test-coverage-text">暂无测试计划 · 0/${coverage.total} 验收条目覆盖</span></div>
+      </div>
+      <div class="test-plan-bar">${icon('alert', 12)} 该需求暂无生成的测试计划；以下验收条目按未覆盖计入当前迭代汇总。<button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">打开需求 →</button></div>
+      <div class="table-wrap flush"><table class="test-coverage-table">
+        <thead><tr><th>验收条目</th><th>覆盖用例</th><th>最新结果</th><th>状态</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="4"><div class="empty-table">该需求暂无验收条目。</div></td></tr>`}</tbody>
+      </table></div>
+    </section>`;
+  }
+
+  function renderTestCoverage(project) {
+    const stats = testProjectStats(project.id, testIterationIdForFilter());
+    const groups = testCoverageGroups(project);
+    const coverageIterationId = testIterationIdForFilter();
+    const unlinkedCases = projectTestCases(project.id).filter((item) => !item.requirementId && (!coverageIterationId || item.iterationId === coverageIterationId)).length;
+    const scopeNote = (state.testAppFilter !== 'all' || state.testServiceFilter !== 'all') ? ' 当前应用 / 服务筛选仅用于定位需求，覆盖仍按需求全量计算。' : '';
+    const hiddenFilterNote = (state.testSearch.trim() || state.testTypeFilter !== 'all' || state.testResultFilter !== 'all') ? ' 搜索 / 类型 / 结果筛选只作用于用例目录，不影响覆盖统计。' : '';
+    const note = `<div class="test-coverage-note">${icon('shield', 12)} 覆盖口径：按当前迭代全部有效验收条目统计；历史版本与未关联 E2E 用例不计入；无执行结果计为未执行，不计为通过。暂无测试计划的需求按 0/N 计入；解析失败的计划按未覆盖计入。未关联 E2E 用例 ${unlinkedCases} 条，可在「用例目录」查看。${scopeNote}${hiddenFilterNote}</div>`;
+    if (state.testRequirementFilter === 'unlinked') {
+      return `${note}${testEmptyState('未关联 E2E 用例不计入验收覆盖，请在「用例目录」的未关联分组查看。', '<button class="btn btn-outline btn-sm" type="button" data-action="open-test-for-req" data-id="unlinked">查看未关联用例</button>')}`;
+    }
+    if (!groups.length) {
+      const message = stats.requirementCount ? '当前筛选下没有可计算的验收覆盖。' : '当前迭代暂无需求或验收条目。';
+      const action = testActiveFilters(project).length
+        ? '<button class="btn btn-outline btn-sm" type="button" data-action="test-reset-filters">清除筛选</button>'
+        : '<button class="btn btn-outline btn-sm" type="button" data-action="nav" data-route="#/requirements">打开需求管理</button>';
+      return `${note}${testEmptyState(message, action)}`;
+    }
+    const selected = selectedTestGroup(groups);
+    if (!selected) return `${note}${testEmptyState('当前筛选下没有可计算的验收覆盖。', '')}`;
+    const detail = selected.noPlan ? testCoverageNoPlanCard(selected) : testCoverageCard(selected);
+    return `${note}<div class="test-master-detail"><aside class="test-index" aria-label="需求索引">${testIndex(groups, selected)}</aside><div class="test-detail-pane">${detail}</div></div>`;
+  }
+
+  function renderTests() {
+    const project = currentProject();
+    const coverageTab = isTestCoverageRoute();
+    state.testTab = coverageTab ? 'coverage' : 'catalog';
+    const stats = testProjectStats(project.id, testIterationIdForFilter());
+    const title = coverageTab ? '验收覆盖' : '测试用例目录';
+    const tabs = testTabs(stats);
+    const panelId = coverageTab ? 'test-tab-coverage' : 'test-tab-catalog';
+    let panel;
+    if (coverageTab) {
+      panel = `${testKpiGrid(stats, true)}${testToolbar(project, null, true)}${testFilterSummary(project, true)}${renderTestCoverage(project)}`;
+    } else {
+      const groups = buildTestGroups(project);
+      const count = groups.reduce((sum, group) => sum + group.cases.length, 0);
+      panel = `${testKpiGrid(stats)}${testToolbar(project, count)}${testFilterSummary(project)}${renderTestCatalog(groups)}`;
+    }
+    return `<div class="test-page"><h1 class="sr-only">${esc(title)}</h1>${tabs}<div id="test-panel" class="test-tab-panel" role="tabpanel" aria-labelledby="${panelId}" tabindex="0">${panel}</div></div>`;
+  }
+
+  function testCaseDefinitionCard(item) {
+    const stepList = item.steps.length
+      ? `<ol class="test-step-list">${item.steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>`
+      : detailEmpty(item.type === '单元' || item.type === '集成' ? '该类型用例以代码断言为准，不展示步骤。' : '未提供步骤。');
+    return detailCard('用例定义', `${esc(item.type)} · ${esc(item.priority)}`, `
+      <div class="test-detail-field"><div class="meta-label">前置条件</div><div class="test-detail-text">${esc(item.precondition || '—')}</div></div>
+      <div class="test-detail-field"><div class="meta-label">步骤</div>${stepList}</div>
+      <div class="test-detail-field"><div class="meta-label">预期结果</div><div class="test-detail-text">${esc(item.expected || '—')}</div></div>
+      <div class="test-detail-field"><div class="meta-label">代码引用</div><code class="api-code">${esc(item.codeRef || '—')}</code></div>`);
+  }
+
+  function testCaseResultCard(item) {
+    const result = item.result;
+    return detailCard('最新执行结果', 'P0 只展示最新一次 · 执行历史 P1', `
+      <div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">耗时</div><div class="meta-value">${esc(result.duration)}</div></div>
+        <div class="meta-item"><div class="meta-label">环境</div><div class="meta-value"><span class="tag">${esc(result.environment)}</span></div></div>
+        <div class="meta-item"><div class="meta-label">执行时间</div><div class="meta-value">${esc(result.at)}</div></div>
+      </div>
+      ${result.error ? `<div class="test-error-block">${icon('alert', 14)} ${esc(result.error)}</div>` : ''}`, testResultPill(result.status));
+  }
+
+  function testCaseAcCard(item, req) {
+    const criteria = acceptanceCriteriaFor(req);
+    const rows = (item.acIds || []).map((id) => {
+      const ac = criteria.find((entry) => entry.id === id);
+      return `<div class="test-ac-link"><span class="test-ac-chip">${esc(id)}</span><span>${esc(ac?.text || '验收条目不存在')}</span></div>`;
+    }).join('');
+    return detailCard('验收关联', req ? `${esc(req.id)} · ${esc(req.title)}` : '未关联需求', rows || detailEmpty('该用例未关联验收条目。'), req ? `<button class="card-link" type="button" data-action="open-req" data-id="${esc(req.id)}">打开需求 →</button>` : '');
+  }
+
+  function testCaseVersionCard(item, plan) {
+    const versions = TEST_CASES.filter((entry) => entry.caseKey === item.caseKey).length;
+    return detailCard('版本与来源', '计划版本与用例身份', `<div class="api-rel-groups">
+      <div class="api-rel-group"><div class="meta-label">用例身份</div><div class="api-rel-value"><code class="api-code">${esc(item.caseKey)}</code> · 跨 ${versions} 个计划版本出现${item.keyDerived ? ' · <span class="tag">身份为派生</span>' : ''}</div></div>
+      <div class="api-rel-group"><div class="meta-label">计划版本</div><div class="api-rel-value">${plan ? `<span class="tag">${esc(plan.id)}</span> v${plan.version} · ${esc(plan.confirmation)} · ${esc(plan.generatedAt)}` : '—'}</div></div>
+      <div class="api-rel-group"><div class="meta-label">计划状态</div><div class="api-rel-value">${plan ? testPlanStatusPill(plan) : '<span class="muted">—</span>'}</div></div>
+    </div>`);
+  }
+
+  function testCaseRelatedCard(item) {
+    const task = testSourceTask(item);
+    const mr = item.mrId ? MRS.find((entry) => entry.id === item.mrId) : null;
+    const run = item.pipelineRunId ? pipelineRunById(item.pipelineRunId) : null;
+    return detailCard('关联交付', '来源任务、MR 与流水线', `<div class="api-rel-groups">
+      <div class="api-rel-group"><div class="meta-label">来源任务</div><div class="api-rel-list">${task ? `<button class="api-rel-chip" type="button" data-action="open-task-page" data-id="${esc(task.id)}">${esc(task.id)} · ${esc(task.title)}</button>` : (item.sourceTaskId ? `<span class="tag">${esc(item.sourceTaskId)} · 已归档</span>` : '<span class="muted">—</span>')}${task ? `<button class="api-rel-chip" type="button" data-action="open-trace" data-id="${esc(task.id)}">执行记录</button>` : ''}</div></div>
+      <div class="api-rel-group"><div class="meta-label">代码与流水线</div><div class="api-rel-list">
+        ${item.codeRef ? `<button class="api-rel-chip" type="button" data-action="test-open-code" data-id="${esc(item.id)}">${icon('code', 11)} ${esc(item.codeRef)}</button>` : '<span class="muted">—</span>'}
+        ${mr ? `<button class="api-rel-chip" type="button" data-action="open-mr-page" data-repo="${esc(mr.repoId)}" data-id="${esc(mr.id)}">${esc(mr.id)} · ${esc(mr.title)}</button>` : ''}
+        ${run ? `<button class="api-rel-chip" type="button" data-action="open-pipeline-run" data-id="${esc(run.id)}">${esc(run.id)} · ${esc(run.status)}</button>` : ''}
+      </div></div>
+    </div>`);
+  }
+
+  function testCaseEvidenceCard(item) {
+    const evidence = item.result.evidence || [];
+    return detailCard('证据', '截图 / Trace / 日志 · 继承项目权限', evidence.length ? `<div class="test-evidence-list">${evidence.map((entry) => `<button class="test-evidence-item" type="button" data-action="test-evidence" data-id="${esc(item.id)}">${icon(entry.kind === 'screenshot' ? 'file' : 'terminal', 15)}<span><b>${esc(entry.label)}</b><small>${esc(entry.ref)}</small></span></button>`).join('')}</div>` : detailEmpty('该用例没有证据。'), `<span class="tag">${evidence.length} 项</span>`);
+  }
+
+  function renderTestCaseDetail(caseId, projectId = null) {
+    const item = testCaseById(caseId);
+    if (!item || (projectId && item.projectId !== projectId)) {
+      return `<div class="test-case-detail detail-page"><button class="task-back" type="button" data-action="back-test-list">← 返回测试用例目录</button><div class="empty"><div class="empty-icon">${icon('shield', 30)}</div><h2>用例不存在</h2><p>该用例可能已被移除或链接已失效。</p><button class="btn btn-primary" type="button" data-action="back-test-list">返回测试用例目录</button></div></div>`;
+    }
+    const req = requirementById(item.requirementId);
+    const plan = testPlanById(item.planId);
+    const task = testSourceTask(item);
+    const evidence = item.result.evidence || [];
+    const main = `${testCaseDefinitionCard(item)}
+      ${testCaseResultCard(item)}
+      ${testCaseEvidenceCard(item)}`;
+    const rail = `${testCaseAcCard(item, req)}
+      ${testCaseVersionCard(item, plan)}
+      ${testCaseRelatedCard(item)}`;
+    return `<div class="test-case-detail detail-page">
+      <button class="task-back" type="button" data-action="back-test-list">← 返回测试用例目录</button>
+      <div class="api-detail-head test-detail-hero">
+        <div class="api-detail-title">
+          ${testTypePill(item.type)}
+          <h1 class="test-detail-title">${esc(item.title)}</h1>
+          ${testResultPill(item.result.status)}
+          ${priorityPill(item.priority)}
+        </div>
+        <div class="api-detail-summary">${esc(item.expected)}</div>
+        <div class="api-detail-meta">
+          <span>${icon('layers', 12)} ${req ? `${esc(req.id)} · ${esc(req.title)}` : '未关联需求'}</span>
+        </div>
+        <div class="test-detail-identity"><span class="test-ac-chip">${esc(item.caseKey)}</span>${item.keyDerived ? '<span class="tag">身份为派生</span>' : ''}<span class="test-summary-meta">用例身份 · 跨 ${TEST_CASES.filter((entry) => entry.caseKey === item.caseKey).length} 个计划版本</span></div>
+        <div class="api-detail-actions">
+          <button class="btn btn-outline" type="button" data-action="test-evidence" data-id="${esc(item.id)}">${icon('file', 14)} 查看证据</button>
+          <button class="btn btn-ghost" type="button" data-action="test-copy-link" data-id="${esc(item.id)}">${icon('external', 14)} 复制链接</button>
+          ${task ? `<button class="btn btn-ghost" type="button" data-action="open-task-page" data-id="${esc(task.id)}">${icon('bot', 14)} 打开来源任务</button>` : ''}
+          ${task ? `<button class="btn btn-ghost" type="button" data-action="open-trace" data-id="${esc(task.id)}">${icon('chart', 14)} 执行记录</button>` : ''}
+        </div>
+      </div>
+      ${detailSummary([
+        { label: '执行环境', value: `<span class="tag">${esc(item.result.environment)}</span>` },
+        { label: '最近执行', value: esc(item.result.at) },
+        { label: '证据项', value: String(evidence.length), meta: evidence.length ? '截图 / Trace / 日志' : '无证据' },
+        { label: '验收条目', value: String((item.acIds || []).length), meta: req ? esc(req.id) : '未关联' }
+      ])}
+      ${detailWorkspace(main, rail)}
+    </div>`;
+  }
+
+  function openTestArtifactDrawer(planId, kind = 'plan') {
+    const plan = testPlanById(planId);
+    if (!plan) return;
+    const coverage = testPlanCoverage(plan);
+    const cases = testCasesForPlan(plan.id);
+    let title = '测试计划产物';
+    let sub = plan.label || plan.id;
+    let body = '';
+    if (kind === 'raw') {
+      title = '用例产物';
+      sub = `${plan.id} · test-cases.json`;
+      const preview = cases.slice(0, 3).map((item) => ({
+        case_key: item.caseKey,
+        title: item.title,
+        type: item.type,
+        ac_ids: item.acIds,
+        result: { status: item.result.status, duration: item.result.duration, environment: item.result.environment }
+      }));
+      body = `<div class="drawer-section"><div class="drawer-section-title">解析状态</div>${plan.status === 'warning' ? `<div class="test-error-block">${esc(plan.parseNote)}</div>` : `<div class="release-note">已导入 ${cases.length} 条用例；schema_version 1.0；产物 sha256 已记录。</div>`}</div>
+        <div class="drawer-section"><div class="drawer-section-title">内容预览</div><div class="schema-block"><div class="schema-block-head">${icon('code', 13)} test-cases.json</div><pre>${esc(JSON.stringify({ schema_version: '1.0', plan: plan.id, cases: preview, execution: { environment: cases[0]?.result.environment || '—', results: cases.slice(0, 3).map((item) => ({ case_key: item.caseKey, status: item.result.status })) } }, null, 2))}</pre></div></div>`;
+    } else if (kind === 'coverage') {
+      title = '覆盖报告';
+      sub = `${plan.id} · coverage.html`;
+      body = plan.status === 'warning'
+        ? `<div class="drawer-section"><div class="test-error-block">${esc(plan.parseNote)}</div></div>`
+        : (!plan.artifact.coverage
+          ? `<div class="drawer-section"><div class="empty-table">该计划没有代码覆盖率报告。</div></div>`
+          : `<div class="drawer-section"><div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">验收覆盖</div><div class="meta-value">${coverage.covered}/${coverage.total} · ${coverage.percent}%</div></div>
+        <div class="meta-item"><div class="meta-label">用例</div><div class="meta-value">${cases.length} 条</div></div>
+        <div class="meta-item"><div class="meta-label">通过</div><div class="meta-value">${coverage.counts.通过 || 0}</div></div>
+        <div class="meta-item"><div class="meta-label">失败</div><div class="meta-value">${coverage.counts.失败 || 0}</div></div>
+      </div></div>
+      <div class="drawer-section"><div class="drawer-section-title">代码覆盖率（P1）</div><div class="release-note">代码覆盖率报告作为计划产物链接展示；本子系统 P0 不将其纳入验收覆盖指标。</div></div>`);
+    } else {
+      body = `<div class="drawer-section"><div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">计划版本</div><div class="meta-value">v${plan.version} · ${esc(plan.id)}</div></div>
+        <div class="meta-item"><div class="meta-label">来源任务</div><div class="meta-value">${testPlanSource(plan)}</div></div>
+        <div class="meta-item"><div class="meta-label">生成时间</div><div class="meta-value">${esc(plan.generatedAt)}</div></div>
+        <div class="meta-item"><div class="meta-label">确认状态</div><div class="meta-value">${esc(plan.confirmation)}</div></div>
+        <div class="meta-item"><div class="meta-label">解析状态</div><div class="meta-value">${testPlanStatusPill(plan)}</div></div>
+        <div class="meta-item"><div class="meta-label">用例</div><div class="meta-value">${cases.length} 条</div></div>
+      </div></div>
+      ${plan.status === 'warning' ? `<div class="drawer-section"><div class="test-error-block">${esc(plan.parseNote)}</div></div>` : ''}
+      <div class="drawer-section"><div class="drawer-section-title">计划范围</div><div class="release-note">${esc(plan.label || plan.id)} · 覆盖需求 ${plan.requirementId ? esc(plan.requirementId) : '未关联'}；验收条目 ${coverage.total} 条；计划确认仍由 Agent 任务承担。</div></div>
+      <div class="drawer-section"><div class="drawer-section-title">产物</div><div class="test-artifact-list">
+        <button class="test-artifact-item" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="raw">${icon('file', 14)} <span><b>test-cases.json</b><small>${esc(plan.artifact.raw)} · sha256 已记录</small></span></button>
+        ${plan.artifact.coverage ? `<button class="test-artifact-item" type="button" data-action="test-artifact" data-id="${esc(plan.id)}" data-kind="coverage">${icon('chart', 14)} <span><b>${esc(plan.artifact.coverage)}</b><small>代码覆盖率报告 · P1 摘要</small></span></button>` : '<div class="empty-table">该计划没有代码覆盖率报告。</div>'}
+        <button class="test-artifact-item" type="button" data-action="test-open-plan-doc" data-id="${esc(plan.id)}">${icon('file', 14)} <span><b>${esc(plan.artifact.plan || 'test-plan.md')}</b><small>测试计划文档</small></span></button>
+      </div></div>`;
+    }
+    openPanel({
+      title, sub, body, wide: true,
+      footer: `<button class="btn btn-outline" type="button" data-action="close-overlay">关闭</button><button class="btn btn-primary" type="button" data-action="open-test-plan-from-artifact" data-req="${esc(plan.requirementId || '')}" data-plan="${esc(plan.id)}">查看用例目录 →</button>`
+    });
+  }
+
+  function openTestCaseEvidence(caseId) {
+    const item = testCaseById(caseId);
+    if (!item) return;
+    const evidence = item.result.evidence || [];
+    const body = `<div class="drawer-section"><div class="flex" style="flex-wrap:wrap;gap:6px;">${testTypePill(item.type)}${testResultPill(item.result.status)}<span class="tag">${esc(item.result.environment)}</span><span class="tag">${esc(item.result.at)}</span></div><p style="margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--text-2);">${esc(item.result.error || '该用例没有错误摘要。')}</p></div>
+      ${evidence.length ? evidence.map((entry) => `<div class="drawer-section"><div class="drawer-section-title">${esc(entry.label)}</div>${entry.kind === 'screenshot' ? `<div class="test-evidence-shot">${icon('file', 22)}<span>截图预览（演示占位）</span></div>` : `<div class="log-block">${esc(entry.label)}\n${esc(entry.ref)}\n\n演示环境：证据对象受项目权限约束，不生成公开链接。`}</div>}<div class="test-case-sub">${esc(entry.ref)}</div></div>`).join('') : emptyTable('该用例没有证据。')}`;
+    openPanel({
+      title: '执行证据', sub: `${item.id} · ${item.title}`, body, wide: true,
+      footer: `<button class="btn btn-primary" type="button" data-action="close-overlay">关闭</button>`
+    });
+  }
+
+  function openTestForRequirement(reqId) {
+    state.testTab = 'catalog';
+    state.testRequirementFilter = reqId || 'all';
+    closeOverlay();
+    navigate('#/tests');
+    renderMain();
+  }
+
+  function openTestCoverageForRequirement(reqId) {
+    state.testTab = 'coverage';
+    state.testRequirementFilter = reqId || 'all';
+    closeOverlay();
+    navigate('#/tests/coverage');
+    renderMain();
+  }
+
+  function openTestPlanFromArtifact(reqId, planId) {
+    state.testTab = 'catalog';
+    state.testRequirementFilter = reqId || 'unlinked';
+    if (reqId && planId) state.testPlanSelections[reqId] = planId;
+    closeOverlay();
+    navigate('#/tests');
+    renderMain();
+  }
+
   /* ---------------- pages: capabilities ---------------- */
   function renderCapabilities() {
     const caps = CAPABILITIES.filter((cap) => {
@@ -6826,7 +8120,7 @@ func Next(state State, picked bool) State {
       return matchesSearch && matchesRisk;
     });
     return `
-      ${pageHead('能力目录', '仅纳管平台内置 API · REST 与 MCP 双开关 · 策略热加载', `<span class="policy-pill">${icon('cap', 12)} 策略版本 v${state.policyVersion}</span><button class="btn btn-outline" type="button" data-action="refresh-policy">${icon('refresh', 14)} 刷新策略</button>`)}
+      <h1 class="sr-only">能力目录</h1>${listToolbar('', `<span class="policy-pill">${icon('cap', 12)} 策略版本 v${state.policyVersion}</span><button class="btn btn-outline" type="button" data-action="refresh-policy">${icon('refresh', 14)} 刷新策略</button>`)}
       <div class="kpi-grid">
         ${kpi('能力总数', String(CAPABILITIES.length), '全部为平台内置', { icon: 'cap', hero: true })}
         ${kpi('REST 暴露', String(CAPABILITIES.filter((cap) => cap.rest).length), '北向 REST', { icon: 'code' })}
@@ -6867,7 +8161,7 @@ func Next(state State, picked bool) State {
     const selected = requested && requested.mcp ? requested : mcpCaps[0];
     const example = selected ? JSON.stringify(selected.example, null, 2) : '{}';
     return `
-      ${pageHead('MCP 测试', 'Schema 校验、权限检查与 dry-run 调用；不产生真实副作用', `<span class="policy-pill">${icon('cap', 12)} 策略版本 v${state.policyVersion}</span>`)}
+      <h1 class="sr-only">MCP 测试</h1>${listToolbar('', `<span class="policy-pill">${icon('cap', 12)} 策略版本 v${state.policyVersion}</span>`)}
       <div class="mcp-grid">
         <section class="card">
           <div class="card-head"><div><div class="card-title">测试请求</div><div class="card-sub">选择 MCP 工具并传入 JSON 参数</div></div></div>
@@ -6911,7 +8205,7 @@ func Next(state State, picked bool) State {
 
   function renderCapAudit() {
     return `
-      ${pageHead('策略与审计', '能力变更、热加载与回滚记录', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已导出能力审计（演示）">${icon('external', 14)} 导出</button>`)}
+      <h1 class="sr-only">策略与审计</h1>${listToolbar('', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已导出能力审计（演示）">${icon('external', 14)} 导出</button>`)}
       <div class="grid grid-main">
         <section class="card"><div class="card-body" style="padding-top:12px;">
           <div class="table-wrap"><table>
@@ -6934,7 +8228,7 @@ func Next(state State, picked bool) State {
   /* ---------------- pages: admin ---------------- */
   function renderAdminUsers() {
     return `
-      ${pageHead('用户与角色', '平台自建虚拟账号，一人一号；项目级 RBAC', `<button class="btn btn-primary" type="button" data-action="new-user">${icon('plus', 14)} 新增用户</button>`)}
+      <h1 class="sr-only">用户与角色</h1>${listToolbar('', `<button class="btn btn-primary" type="button" data-action="new-user">${icon('plus', 14)} 新增用户</button>`)}
       <div class="kpi-grid">
         ${kpi('用户总数', String(USERS.length), '平台虚拟账号', { icon: 'users', hero: true })}
         ${kpi('平台管理员', String(USERS.filter((user) => user.role === '平台管理员').length), '强制 MFA', { icon: 'admin' })}
@@ -6966,7 +8260,7 @@ func Next(state State, picked bool) State {
 
   function renderAdminEnvs() {
     return `
-      ${pageHead('环境与配额', 'test / prod 独立运行集群；平台自身单环境', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新环境状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
+      <h1 class="sr-only">环境与配额</h1>${listToolbar('', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新环境状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
       <div class="grid grid-2" style="margin-bottom:16px;">
         ${ENVIRONMENTS.map((env) => `<section class="card env-card">
           <div class="env-head"><span class="env-badge">${esc(env.badge)}</span><div><b>${esc(env.name)}</b><small>${esc(env.region)}</small></div><span style="margin-left:auto;">${pill(env.status)}</span></div>
@@ -7006,7 +8300,7 @@ func Next(state State, picked bool) State {
 
   function renderAdminFlags() {
     return `
-      ${pageHead('功能开关', '灰度与运行时开关；变更 30 秒内生效', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新开关状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
+      <h1 class="sr-only">功能开关</h1>${listToolbar('', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已刷新开关状态（演示）">${icon('refresh', 14)} 刷新</button>`)}
       <section class="card"><div class="card-body" style="padding-top:6px;">
         ${FLAGS.map((flag) => `<div class="flag-row">
           <div class="flag-copy"><b>${esc(flag.name)}</b><code>${esc(flag.key)}</code><small>${esc(flag.desc)}</small></div>
@@ -7019,7 +8313,7 @@ func Next(state State, picked bool) State {
   function renderAdminAudit() {
     const rows = AUDIT.filter((item) => !state.auditSearch || `${item.actor} ${item.action} ${item.resource} ${item.id}`.toLowerCase().includes(state.auditSearch.toLowerCase()));
     return `
-      ${pageHead('审计日志', '追加式审计、哈希链与 WORM 归档', `<button class="btn btn-outline" type="button" data-action="export-audit">${icon('external', 14)} 导出审计</button>`)}
+      <h1 class="sr-only">审计日志</h1>${listToolbar('', `<button class="btn btn-outline" type="button" data-action="export-audit">${icon('external', 14)} 导出审计</button>`)}
       <section class="card"><div class="card-body" style="padding-bottom:12px;">
         <div class="flex" style="margin-bottom:12px;flex-wrap:wrap;">
           <input id="audit-search" class="input" style="max-width:300px;" value="${esc(state.auditSearch)}" placeholder="搜索操作人、动作、资源..." data-action="audit-search" aria-label="搜索审计">
@@ -7037,7 +8331,7 @@ func Next(state State, picked bool) State {
 
   function renderAdminRelease() {
     return `
-      ${pageHead('平台发布', '平台单环境；金丝雀 + 快速回滚', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已打开平台发布记录（演示）">${icon('external', 14)} 发布记录</button><button class="btn btn-danger" type="button" data-action="platform-rollback">${icon('rotate', 14)} 回滚平台版本</button>`)}
+      <h1 class="sr-only">平台发布</h1>${listToolbar('', `<button class="btn btn-outline" type="button" data-action="toast" data-msg="已打开平台发布记录（演示）">${icon('external', 14)} 发布记录</button><button class="btn btn-danger" type="button" data-action="platform-rollback">${icon('rotate', 14)} 回滚平台版本</button>`)}
       <div class="grid grid-main">
         <section class="card">
           <div class="card-body" style="padding:18px;">
@@ -7308,6 +8602,8 @@ func Next(state State, picked bool) State {
     ])];
     const requirementStatuses = ['分析', '设计', '开发', '测试', '发布'];
     const priorities = ['P0', 'P1', 'P2', 'P3'];
+    const testPlan = selectedTestPlan(req.id) || requirementTestPlans(req.id)[0] || null;
+    const testCoverage = testPlan ? testPlanCoverage(testPlan) : null;
     const body = `
       <div class="tabs req-detail-tabs">
         <button class="tab active" type="button" data-action="req-detail-tab" data-tab="detail">详情</button>
@@ -7338,7 +8634,20 @@ func Next(state State, picked bool) State {
               <div class="field"><label for="req-edit-priority">优先级</label><select id="req-edit-priority" class="select">${priorities.map((priority) => `<option value="${priority}" ${req.priority === priority ? 'selected' : ''}>${priority}</option>`).join('')}</select></div>
               <div class="field"><label for="req-edit-owner">责任人</label><select id="req-edit-owner" class="select">${ownerNames.map((owner) => `<option value="${esc(owner)}" ${req.owner === owner ? 'selected' : ''}>${esc(owner)}</option>`).join('')}</select></div>
               <div class="field"><label for="req-edit-release">关联发布</label><select id="req-edit-release" class="select"><option value="">不关联</option>${releaseChoices.map((release) => `<option value="${release.id}" ${linkedRelease?.id === release.id ? 'selected' : ''}>${esc(release.name)}</option>`).join('')}</select></div>
-              <div class="field"><label for="req-edit-acceptance">验收标准</label><textarea id="req-edit-acceptance" class="textarea" rows="6" maxlength="1000" required>${esc(req.acceptance)}</textarea></div>
+              <div class="field">
+                <label>验收条目 <span class="tag">已结构化</span></label>
+                <div id="req-ac-list" class="test-ac-edit-list">
+                  ${acceptanceCriteriaFor(req).map((ac) => `<div class="test-ac-edit"><span class="test-ac-chip">${esc(ac.id)}</span><input class="input" data-ac-id="${esc(ac.id)}" value="${esc(ac.text)}" maxlength="1000" aria-label="验收条目 ${esc(ac.id)}"></div>`).join('') || '<div class="empty-table">暂无验收条目。</div>'}
+                </div>
+                <div class="hint">验收条目由 ReqMgmt 结构化维护；编辑文本不改变 ac_id。</div>
+              </div>
+            </div>
+            <div class="drawer-section test-req-summary">
+              <div class="drawer-section-title">测试覆盖</div>
+              ${testPlan && testCoverage && !testCoverage.unavailable ? `<div class="test-summary-row"><span>覆盖 ${testCoverage.covered}/${testCoverage.total} 验收条目</span><span>${testCoverage.cases.length} 条用例</span>${testCoverage.counts.失败 ? `<span class="test-danger-text">${testCoverage.counts.失败} 失败</span>` : '<span class="muted">无失败</span>'}</div>
+                <div class="test-coverage-bar test-coverage-bar-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${testCoverage.percent}" aria-label="验收覆盖 ${testCoverage.percent}%" title="验收覆盖 ${testCoverage.percent}%"><i aria-hidden="true" style="width:${testCoverage.percent}%"></i></div>
+                <div class="test-summary-meta">计划 v${testPlan.version} · ${esc(testPlan.confirmation)} · ${esc(testPlan.generatedAt)}</div>` : `<div class="test-summary-meta">${testPlan ? '计划解析失败，暂无法计算覆盖。' : '暂无测试计划。'}</div>`}
+              <button class="btn btn-outline btn-sm" type="button" data-action="${testPlan ? 'open-test-for-req' : 'open-test-coverage-for-req'}" data-id="${req.id}">${icon('shield', 13)} ${testPlan ? '查看测试用例' : '查看验收覆盖'} →</button>
             </div>
           </div>
         </div>
@@ -7390,8 +8699,11 @@ func Next(state State, picked bool) State {
     const owner = $('#req-edit-owner')?.value || '';
     const descInput = $('#req-desc-edit');
     const desc = descInput ? descInput.value.trim() : '';
-    const acceptanceInput = $('#req-edit-acceptance');
-    const acceptance = acceptanceInput ? acceptanceInput.value.trim() : '';
+    const acceptanceInputs = $$('#req-ac-list [data-ac-id]');
+    const acceptanceCriteria = acceptanceInputs
+      .map((input, index) => ({ id: input.dataset.acId, text: input.value.trim(), order: index + 1 }))
+      .filter((item) => item.text);
+    const acceptance = acceptanceCriteria.map((item) => item.text).join('；');
     const releaseId = $('#req-edit-release')?.value || '';
     const currentRelease = requirementRelease(req.id);
     const beforeReleaseId = currentRelease?.id || '';
@@ -7403,21 +8715,27 @@ func Next(state State, picked bool) State {
     if (!['P0', 'P1', 'P2', 'P3'].includes(priority)) { toast('请选择有效的优先级。', 'warning'); return; }
     if (!owner) { toast('请选择责任人。', 'warning'); return; }
     if (!desc) { toast('需求描述不能为空。', 'warning'); if (descInput) descInput.focus(); return; }
-    if (!acceptance) { toast('验收标准不能为空。', 'warning'); if (acceptanceInput) acceptanceInput.focus(); return; }
+    if (!acceptance) { toast('验收标准不能为空。', 'warning'); if (acceptanceInputs[0]) acceptanceInputs[0].focus(); return; }
+    const criteriaShape = (items) => JSON.stringify((items || []).map((item) => ({ id: item.id, text: item.text })));
+    const criteriaChanged = criteriaShape(acceptanceCriteria) !== criteriaShape(req.acceptanceCriteria);
+    const nextAcceptance = criteriaChanged ? acceptance : req.acceptance;
     const before = { title: req.title, status: req.status, priority: req.priority, owner: req.owner, desc: req.desc, acceptance: req.acceptance };
-    const after = { title, status, priority, owner, desc, acceptance };
-    if (!releaseChanged && Object.keys(after).every((key) => after[key] === before[key])) {
+    const after = { title, status, priority, owner, desc, acceptance: nextAcceptance };
+    const fieldsChanged = ['title', 'status', 'priority', 'owner', 'desc'].some((key) => after[key] !== before[key]);
+    if (!releaseChanged && !criteriaChanged && !fieldsChanged) {
       toast('没有需要保存的修改。', 'info');
       return;
     }
     const statusChanged = status !== before.status;
     Object.assign(req, after, {
+      acceptanceCriteria,
       updated: nowTime(),
       ready: !req.deferredTo && ['测试', '发布'].includes(status)
     });
     if (releaseChanged) applyRequirementRelease(req, releaseId);
     const autoTask = statusChanged ? createTaskFromRequirement(req, status) : null;
     const changes = requirementEditChanges(before, after);
+    if (criteriaChanged && after.acceptance === before.acceptance) changes.push({ label: '验收条目', updated: true });
     if (releaseChanged) changes.push({ label: '关联发布', before: currentRelease?.name || '未关联', after: targetRelease?.name || '未关联' });
     if (autoTask) changes.push({ label: '自动任务', after: `${autoTask.id} · ${autoTask.type}` });
     addRequirementHistory(req, '更新需求', changes);
@@ -7857,7 +9175,7 @@ func Next(state State, picked bool) State {
         <thead><tr><th>需求编号</th><th>需求标题</th><th>状态</th><th>优先级</th><th>责任人</th></tr></thead>
         <tbody>${reqs.length ? reqs.map((req) => `<tr>
           <td><span class="cell-id">${esc(req.id)}</span></td>
-          <td><div class="cell-main"><b>${esc(req.title)}</b></div></td>
+          <td><div class="cell-main"><b role="heading" aria-level="2">${esc(req.title)}</b></div></td>
           <td><div class="flex" style="gap:4px;flex-wrap:wrap;">${pill(req.status)}${req.deferredTo ? '<span class="tag">已延期</span>' : ''}</div></td>
           <td>${priorityPill(req.priority)}</td>
           <td>${esc(req.owner)}</td>
@@ -8059,6 +9377,7 @@ func Next(state State, picked bool) State {
         if (action === 'confirm-release-project') { confirmReleaseProject(id); return; }
         if (action === 'add-member') { openMemberForm(); return; }
         if (action === 'members-page') { state.membersPage = Number(target.dataset.page) || 1; renderMain(); return; }
+        if (action === 'members-tab') { state.membersTab = target.dataset.tab === 'roles' ? 'roles' : 'members'; renderMain(); return; }
         if (action === 'remove-member') { openRemoveMember(id); return; }
         if (action === 'confirm-remove-member') { confirmRemoveMember(id); return; }
         if (action === 'new-requirement') { openRequirementForm(); return; }
@@ -8070,17 +9389,55 @@ func Next(state State, picked bool) State {
         if (action === 'req-tab') { state.reqTab = target.dataset.tab; if (taskIdFromRoute()) { navigate('#/requirements'); return; } renderMain(); return; }
         if (action === 'agent-tab') { state.agentTab = target.dataset.tab; renderMain(); return; }
         if (action === 'obs-tab') { state.obsTab = target.dataset.tab; navigate(target.dataset.tab === 'traces' ? '#/observability/traces' : '#/observability'); return; }
+        if (action === 'obs-view') { state.obsView = target.dataset.view === 'quality' ? 'quality' : 'delivery'; renderMain(); return; }
         if (action === 'api-tab') { state.apiTab = target.dataset.tab; navigate(target.dataset.tab === 'changes' ? '#/apis/changes' : '#/apis'); return; }
         if (action === 'open-api') { state.apiTab = isApiChangesRoute() ? 'changes' : 'list'; const projectId = target.dataset.project || apiById(id)?.projectId || state.projectId; navigate(`#/projects/${encodeURIComponent(projectId)}/apis/${encodeURIComponent(id)}`); return; }
         if (action === 'back-api-list') { navigate(state.apiTab === 'changes' ? '#/apis/changes' : '#/apis'); return; }
-        if (action === 'api-method-filter') { state.apiMethodFilter = target.dataset.method; renderMain(); return; }
-        if (action === 'api-change-type-filter') { state.apiChangeTypeFilter = target.dataset.type; renderMain(); return; }
-        if (action === 'api-breaking-filter') { state.apiChangeBreakingOnly = !state.apiChangeBreakingOnly; renderMain(); return; }
+        if (action === 'api-method-filter') { state.apiMethodFilter = target.dataset.method; state.apiServicePage = 1; state.apiEndpointPage = 1; renderMain(); return; }
+        if (action === 'api-change-type-filter') { state.apiChangeTypeFilter = target.dataset.type; state.apiChangePage = 1; renderMain(); return; }
+        if (action === 'api-breaking-filter') { state.apiChangeBreakingOnly = !state.apiChangeBreakingOnly; state.apiChangePage = 1; renderMain(); return; }
         if (action === 'api-reset-filters') { resetApiFilters(); renderMain(); return; }
-        if (action === 'api-change-reset-filters') { state.apiChangeSearch = ''; state.apiChangeAppFilter = 'all'; state.apiChangeServiceFilter = 'all'; state.apiChangeTypeFilter = 'all'; state.apiChangeIterationFilter = 'all'; state.apiChangeBreakingOnly = false; renderMain(); return; }
+        if (action === 'api-change-reset-filters') { state.apiChangeSearch = ''; state.apiChangeAppFilter = 'all'; state.apiChangeServiceFilter = 'all'; state.apiChangeTypeFilter = 'all'; state.apiChangeIterationFilter = 'all'; state.apiChangeBreakingOnly = false; state.apiChangePage = 1; renderMain(); return; }
+        if (action === 'api-service-page') { state.apiServicePage = Math.max(1, Number(target.dataset.page) || 1); state.apiEndpointPage = 1; renderMain(); return; }
+        if (action === 'api-endpoint-page') { state.apiEndpointPage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
+        if (action === 'api-change-page') { state.apiChangePage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
+        if (action === 'open-api-change-drawer') { openApiChangeDrawer(id); return; }
+        if (action === 'toggle-detail-code') { const pre = document.getElementById(target.dataset.target); if (pre) { const expanded = pre.classList.toggle('expanded'); target.setAttribute('aria-expanded', String(expanded)); target.textContent = expanded ? '收起完整内容 ←' : '展开完整内容 →'; } return; }
         if (action === 'copy-api-curl') { copyApiCurl(id); return; }
         if (action === 'api-download-openapi') { toast('演示环境：已生成规范化 OpenAPI 包（单服务），写入审计。', 'success', '导出 OpenAPI'); return; }
         if (action === 'api-open-source') { toast('演示环境：将打开 Gitea 中的 server/openapi.yaml，并定位到对应行。', 'info', '查看契约文件'); return; }
+        if (action === 'test-tab') { state.testTab = target.dataset.tab === 'coverage' ? 'coverage' : 'catalog'; navigate(state.testTab === 'coverage' ? '#/tests/coverage' : '#/tests'); return; }
+        if (action === 'test-view') { state.testView = target.dataset.view === 'service' ? 'service' : 'requirement'; renderMain(); return; }
+        if (action === 'test-type-filter') { state.testTypeFilter = target.dataset.type || 'all'; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+        if (action === 'test-iteration-all') { state.testIterationFilter = 'all'; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+        if (action === 'select-test-requirement') { state.testRequirementFilter = id || 'all'; state.testCasePage = 1; renderMain(); return; }
+        if (action === 'test-case-page') { state.testCasePage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
+        if (action === 'test-index-page') { state.testIndexPage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
+        if (action === 'test-reset-filters') { resetTestFilters(); renderMain(); return; }
+        if (action === 'open-test-case') { navigate(`#/tests/cases/${encodeURIComponent(id)}`); return; }
+        if (action === 'back-test-list') { navigate(state.testTab === 'coverage' ? '#/tests/coverage' : '#/tests'); return; }
+        if (action === 'test-artifact') { openTestArtifactDrawer(id, target.dataset.kind || 'plan'); return; }
+        if (action === 'test-evidence') { openTestCaseEvidence(id); return; }
+        if (action === 'test-copy-link') {
+          const link = `${location.origin}${location.pathname}#/tests/cases/${encodeURIComponent(id)}`;
+          const done = () => toast('用例链接已复制，受项目权限约束。', 'success', '已复制链接');
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done).catch(() => toast(link, 'info', '复制链接'));
+          else toast(link, 'info', '复制链接');
+          return;
+        }
+        if (action === 'test-open-code') {
+          const testCase = testCaseById(id);
+          toast(`演示环境：将打开 Gitea 中的 ${testCase?.codeRef || '测试代码'}，并定位到对应行。`, 'info', '查看代码引用');
+          return;
+        }
+        if (action === 'test-open-plan-doc') {
+          const plan = testPlanById(id);
+          toast(`演示环境：将打开 ${plan?.artifact?.plan || 'test-plan.md'}，并写入访问审计。`, 'info', '测试计划文档');
+          return;
+        }
+        if (action === 'open-test-for-req') { openTestForRequirement(id); return; }
+        if (action === 'open-test-coverage-for-req') { openTestCoverageForRequirement(id); return; }
+        if (action === 'open-test-plan-from-artifact') { openTestPlanFromArtifact(target.dataset.req || '', target.dataset.plan || ''); return; }
         if (action === 'task-tab') {
           const taskId = target.dataset.id || taskIdFromRoute();
           if (!taskId) return;
@@ -8088,6 +9445,7 @@ func Next(state State, picked bool) State {
           return;
         }
         if (action === 'trace-view') { state.traceView = target.dataset.view === 'simple' ? 'simple' : 'full'; renderMain(); return; }
+        if (action === 'trace-page') { state.tracePage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
         if (action === 'open-trace') { navigate(`#/tasks/${encodeURIComponent(id)}/trace`); return; }
         if (action === 'trace-step') { openTraceStepDrawer(target.dataset.task, target.dataset.step); return; }
         if (action === 'trace-copy-link') { copyTraceLink(target.dataset.id); return; }
@@ -8199,7 +9557,9 @@ func Next(state State, picked bool) State {
         }
         if (action === 'rebuild-index') { rebuildIndex(); return; }
         if (action === 'pipeline-tab') { state.pipelineTab = target.dataset.tab; renderMain(); return; }
-        if (action === 'pipeline-run-filter') { state.pipelineRunFilter = target.dataset.filter; renderMain(); return; }
+        if (action === 'pipeline-run-filter') { state.pipelineRunFilter = target.dataset.filter; state.pipelineRunPage = 1; renderMain(); return; }
+        if (action === 'pipeline-service-page') { state.pipelineServicePage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
+        if (action === 'pipeline-run-page') { state.pipelineRunPage = Math.max(1, Number(target.dataset.page) || 1); renderMain(); return; }
         if (action === 'open-service-pipeline') { state.servicePipelineTab = target.dataset.type || 'mr'; navigate(`#/pipelines/service/${encodeURIComponent(id)}`); return; }
         if (action === 'service-pipeline-tab') { state.servicePipelineTab = target.dataset.tab; renderMain(); return; }
         if (action === 'back-pipeline-list') { state.pipelineTab = 'services'; navigate('#/pipelines'); return; }
@@ -8243,16 +9603,21 @@ func Next(state State, picked bool) State {
       if (!target) return;
       const action = target.dataset.action;
       const id = target.dataset.id;
-      if (action === 'pipeline-type-filter') { state.pipelineTypeFilter = target.value; renderMain(); return; }
-      if (action === 'trace-project') { state.traceProject = target.value; renderMain(); return; }
-      if (action === 'trace-agent') { state.traceAgent = target.value; renderMain(); return; }
-      if (action === 'trace-status') { state.traceStatus = target.value; renderMain(); return; }
-      if (action === 'api-app-filter') { state.apiAppFilter = target.value; renderMain(); return; }
-      if (action === 'api-service-filter') { state.apiServiceFilter = target.value; renderMain(); return; }
-      if (action === 'api-env-filter') { state.apiEnvFilter = target.value; renderMain(); return; }
-      if (action === 'api-change-app-filter') { state.apiChangeAppFilter = target.value; renderMain(); return; }
-      if (action === 'api-change-service-filter') { state.apiChangeServiceFilter = target.value; renderMain(); return; }
-      if (action === 'api-change-iteration-filter') { state.apiChangeIterationFilter = target.value; renderMain(); return; }
+      if (action === 'pipeline-type-filter') { state.pipelineTypeFilter = target.value; state.pipelineRunPage = 1; renderMain(); return; }
+      if (action === 'trace-project') { state.traceProject = target.value; state.tracePage = 1; renderMain(); return; }
+      if (action === 'trace-agent') { state.traceAgent = target.value; state.tracePage = 1; renderMain(); return; }
+      if (action === 'trace-status') { state.traceStatus = target.value; state.tracePage = 1; renderMain(); return; }
+      if (action === 'api-app-filter') { state.apiAppFilter = target.value; state.apiServicePage = 1; state.apiEndpointPage = 1; renderMain(); return; }
+      if (action === 'api-service-filter') { state.apiServiceFilter = target.value; state.apiServicePage = 1; state.apiEndpointPage = 1; renderMain(); return; }
+      if (action === 'api-env-filter') { state.apiEnvFilter = target.value; state.apiServicePage = 1; state.apiEndpointPage = 1; renderMain(); return; }
+      if (action === 'api-change-app-filter') { state.apiChangeAppFilter = target.value; state.apiChangePage = 1; renderMain(); return; }
+      if (action === 'api-change-service-filter') { state.apiChangeServiceFilter = target.value; state.apiChangePage = 1; renderMain(); return; }
+      if (action === 'api-change-iteration-filter') { state.apiChangeIterationFilter = target.value; state.apiChangePage = 1; renderMain(); return; }
+      if (action === 'test-iteration-filter') { state.testIterationFilter = target.value; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+      if (action === 'test-app-filter') { state.testAppFilter = target.value; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+      if (action === 'test-service-filter') { state.testServiceFilter = target.value; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+      if (action === 'test-result-filter') { state.testResultFilter = target.value; state.testCasePage = 1; state.testIndexPage = 1; renderMain(); return; }
+      if (action === 'test-plan-select') { state.testPlanSelections[target.dataset.req] = target.value; state.testCasePage = 1; renderMain(); return; }
       if (action === 'prod-release-select') { openProdRunForm(id, target.value); return; }
       if (action === 'iteration-switch') { state.iterationId = target.value; resetRequirementFilters(); resetDefectFilters(); renderMain(); return; }
       if (action === 'req-status-filter') { state.reqStatusFilter = target.value; state.reqPage = 1; renderMain(); return; }
@@ -8316,9 +9681,10 @@ func Next(state State, picked bool) State {
         return;
       }
       if (id === 'cap-search') { state.capSearch = event.target.value; rerenderPreserve('cap-search'); return; }
-      if (id === 'trace-search') { state.traceSearch = event.target.value; rerenderPreserve('trace-search'); return; }
-      if (id === 'api-search') { state.apiSearch = event.target.value; rerenderPreserve('api-search'); return; }
-      if (id === 'api-change-search') { state.apiChangeSearch = event.target.value; rerenderPreserve('api-change-search'); return; }
+      if (id === 'trace-search') { state.traceSearch = event.target.value; state.tracePage = 1; rerenderPreserve('trace-search'); return; }
+      if (id === 'api-search') { state.apiSearch = event.target.value; state.apiServicePage = 1; state.apiEndpointPage = 1; rerenderPreserve('api-search'); return; }
+      if (id === 'api-change-search') { state.apiChangeSearch = event.target.value; state.apiChangePage = 1; rerenderPreserve('api-change-search'); return; }
+      if (id === 'test-search') { state.testSearch = event.target.value; state.testCasePage = 1; state.testIndexPage = 1; rerenderPreserve('test-search'); return; }
       if (id === 'audit-search') { state.auditSearch = event.target.value; rerenderPreserve('audit-search'); return; }
     });
 
@@ -8392,6 +9758,19 @@ func Next(state State, picked bool) State {
           event.preventDefault();
           const tabs = $$('.tabs [data-action="api-tab"]');
           let index = tabs.indexOf(apiTab);
+          if (event.key === 'ArrowRight') index = (index + 1) % tabs.length;
+          else if (event.key === 'ArrowLeft') index = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === 'Home') index = 0;
+          else index = tabs.length - 1;
+          const next = tabs[index];
+          if (next) next.click();
+          return;
+        }
+        const testTab = event.target.closest?.('.tabs [data-action="test-tab"]');
+        if (testTab) {
+          event.preventDefault();
+          const tabs = $$('.tabs [data-action="test-tab"]');
+          let index = tabs.indexOf(testTab);
           if (event.key === 'ArrowRight') index = (index + 1) % tabs.length;
           else if (event.key === 'ArrowLeft') index = (index - 1 + tabs.length) % tabs.length;
           else if (event.key === 'Home') index = 0;
@@ -8511,6 +9890,7 @@ func Next(state State, picked bool) State {
     resetDefectFilters();
     resetKnowledgeFilters();
     resetApiFilters();
+    resetTestState();
     state.pipelineRunFilter = 'all';
     state.membersPage = 1;
     closeOverlay();
@@ -8530,6 +9910,7 @@ func Next(state State, picked bool) State {
     resetDefectFilters();
     resetKnowledgeFilters();
     resetApiFilters();
+    resetTestState();
     state.membersPage = 1;
     navigate('#/requirements');
   }
@@ -9463,9 +10844,12 @@ func Next(state State, picked bool) State {
     if (!title || !acceptance) { toast('请填写需求标题与验收标准。', 'warning'); return; }
     const iteration = iterationById(iterationId);
     if (!iteration || iteration.projectId !== projectId) { toast('迭代与项目不匹配，请重新选择。', 'error'); return; }
+    const reqId = `RQ-${++state.reqSeq}`;
     const req = {
-      id: `RQ-${++state.reqSeq}`, title, projectId, iterationId, status: '分析', priority,
-      owner: '张明', apps: [], updated: nowTime(), ready: false, desc: desc || '待补充需求描述。', acceptance, taskId: null
+      id: reqId, title, projectId, iterationId, status: '分析', priority,
+      owner: '张明', apps: [], updated: nowTime(), ready: false, desc: desc || '待补充需求描述。', acceptance,
+      acceptanceCriteria: splitAcceptanceText(acceptance).map((text, index) => ({ id: `AC-${reqId.replace(/^RQ-/, '')}-${index + 1}`, text, order: index + 1 })),
+      taskId: null
     };
     REQUIREMENTS.unshift(req);
     addRequirementHistory(req, '创建需求', [
